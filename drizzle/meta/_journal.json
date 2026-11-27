@@ -85,6 +85,13 @@
       "when": 1793953151953,
       "tag": "0011_course_marketplace",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1795184053323,
+      "tag": "0012_tutor_ai_calls",
+      "breakpoints": true
     }
   ]
 }

@@ -1,4 +1,13 @@
 import {searchCourseMaterials} from './advanced-services';
+import {generateTutorAnswer, tutorAiConfigured} from './tutor-ai';
+
+const normalize = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase().replace(/[?.!]+$/g, '').trim();
+const followUp = (text: string) => /^(giai thich them|noi ro hon|vi du|cho vi du|tiep tuc|tai sao vay)$/.test(normalize(text));
+
+function tutorMode(s: any) {
+  const ai_configured = tutorAiConfigured(s.env);
+  return { ai_configured, mode: ai_configured ? 'WORKERS_AI' : 'EXTRACTIVE_SEARCH' };
+}
 
 async function ownThread(s: any, u: any, id: any, requireAccess = true) {
   const thread = await s.one('SELECT * FROM tutor_threads WHERE id=? AND user_id=?', s.str(id), u.id);
@@ -9,15 +18,17 @@ async function ownThread(s: any, u: any, id: any, requireAccess = true) {
 async function threadView(s: any, thread: any) {
   const rows = await s.all('SELECT * FROM (SELECT * FROM tutor_messages WHERE thread_id=? ORDER BY created_at DESC,id DESC LIMIT 40) ORDER BY created_at,id', thread.id);
   const validLessons = new Set((await s.all('SELECT id FROM lessons WHERE course_id=?', thread.course_id)).map((x: any) => x.id));
-  return { thread, ai_configured: false, mode: 'EXTRACTIVE_SEARCH',
-    messages: rows.map((m: any) => ({ ...m, citations: JSON.parse(m.citations).filter((c: any) => validLessons.has(c.lesson_id)) })),
+  return { thread, ...tutorMode(s),
+    messages: rows.map((m: any) => ({ ...m, citations: JSON.parse(m.citations)
+      .map((citation: any, index: number) => ({ ...citation, source_number: index + 1 }))
+      .filter((citation: any) => validLessons.has(citation.lesson_id)) })),
     total: (await s.one('SELECT count(*) n FROM tutor_messages WHERE thread_id=?', thread.id)).n };
 }
 export async function tutorRead(s: any, req: Request, path: string[], u: any) {
   if (path[0] === 'tutor-threads') {
     const id = s.str(new URL(req.url).searchParams.get('course_id'));
     await s.access(u, await s.course(id));
-    return s.json({ ai_configured: false, mode: 'EXTRACTIVE_SEARCH', threads: await s.all(
+    return s.json({ ...tutorMode(s), threads: await s.all(
       'SELECT * FROM tutor_threads WHERE user_id=? AND course_id=? ORDER BY updated_at DESC,id LIMIT 30', u.id, id) });
   }
   if (path[0] === 'tutor-thread') return s.json(await threadView(s, await ownThread(s, u, path[1])));
@@ -49,23 +60,26 @@ export async function tutorWrite(s: any, path: string[], u: any, b: any) {
   }
   s.checkVersion(thread, b);
   let query = question;
-  const normalized = question.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').toLowerCase().replace(/[?.!]+$/g, '').trim();
-  if (/^(giai thich them|noi ro hon|vi du|cho vi du|tiep tuc)$/.test(normalized)) {
-    const last = await s.one('SELECT question FROM tutor_messages WHERE thread_id=? ORDER BY created_at DESC,id DESC LIMIT 1', thread.id);
-    if (last) query = last.question;
+  if (followUp(question)) {
+    const recent: { question: string }[] = await s.all('SELECT question FROM tutor_messages WHERE thread_id=? ORDER BY created_at DESC,id DESC LIMIT 6', thread.id);
+    const topic = recent.find(turn => !followUp(turn.question));
+    if (topic) query = topic.question;
   }
   const found = await searchCourseMaterials(s, u, thread.course_id, query);
   const citations = found.results.slice(0, 3);
-  const answer = citations.length
+  const extractedAnswer = citations.length
     ? 'Mình tìm thấy các trích đoạn sau trong bài đọc của khóa học. Bạn có thể mở nguồn để đọc đầy đủ.'
     : 'Chưa tìm thấy trích đoạn phù hợp trong bài đọc của khóa này. Hãy thử tên khái niệm hoặc từ khóa cụ thể hơn.';
+  const generated = await generateTutorAnswer(s, u.id, thread, question, query === question ? '' : query.slice(0, 450), citations);
+  const answer = generated ?? extractedAnswer;
+  const mode = generated ? 'WORKERS_AI' : 'EXTRACTIVE_SEARCH';
   const id = s.uid(), timestamp = s.now();
   const r = await s.db().batch([
-    s.statement(`INSERT INTO tutor_messages(id,thread_id,request_id,question,answer,citations,created_at)
-      SELECT ?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM tutor_threads WHERE id=? AND user_id=? AND version=?)
+    s.statement(`INSERT INTO tutor_messages(id,thread_id,request_id,question,answer,citations,mode,created_at)
+      SELECT ?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM tutor_threads WHERE id=? AND user_id=? AND version=?)
       AND (SELECT count(*) FROM tutor_messages WHERE thread_id=?)<100
       AND (SELECT count(*) FROM tutor_messages m JOIN tutor_threads t ON t.id=m.thread_id WHERE t.user_id=? AND m.created_at>?)<60`,
-      id, thread.id, requestId, question, answer, JSON.stringify(citations), timestamp, thread.id, u.id, b.version,
+      id, thread.id, requestId, question, answer, JSON.stringify(citations), mode, timestamp, thread.id, u.id, b.version,
       thread.id, u.id, new Date(Date.now() - 3600000).toISOString()),
     s.statement(`UPDATE tutor_threads SET title=CASE WHEN title='Cuộc trò chuyện mới' THEN ? ELSE title END,version=version+1,updated_at=?
       WHERE id=? AND user_id=? AND version=? AND EXISTS(SELECT 1 FROM tutor_messages WHERE id=?)`, question.slice(0, 100), timestamp, thread.id, u.id, b.version, id)

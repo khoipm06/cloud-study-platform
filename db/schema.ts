@@ -70,6 +70,19 @@ export const emailTokens=sqliteTable('email_tokens',{tokenHash:text('token_hash'
 export const tutorThreads=sqliteTable('tutor_threads',{id:text('id').primaryKey(),userId:text('user_id').notNull().references(()=>members.id),courseId:text('course_id').notNull().references(()=>courses.id),title:text('title').notNull(),version:integer('version').notNull().default(1),createdAt:text('created_at').notNull(),updatedAt:text('updated_at').notNull()},t=>[index('tutor_threads_user_course').on(t.userId,t.courseId,t.updatedAt)]);
 export const tutorMessages=sqliteTable('tutor_messages',{id:text('id').primaryKey(),threadId:text('thread_id').notNull().references(()=>tutorThreads.id,{onDelete:'cascade'}),requestId:text('request_id').notNull(),question:text('question').notNull(),answer:text('answer').notNull(),citations:text('citations').notNull(),mode:text('mode').notNull().default('EXTRACTIVE_SEARCH'),createdAt:text('created_at').notNull()},t=>[uniqueIndex('tutor_message_request').on(t.threadId,t.requestId)]);
 
+// Recent model calls are retained for quota enforcement, outside backup snapshots.
+export const tutorAiCalls = sqliteTable('tutor_ai_calls', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull(),
+  threadId: text('thread_id').notNull(),
+  threadVersion: integer('thread_version').notNull(),
+  createdAt: text('created_at').notNull(),
+}, t => [
+  index('tutor_ai_time').on(t.createdAt),
+  index('tutor_ai_user_time').on(t.userId, t.createdAt),
+  index('tutor_ai_thread_version').on(t.threadId, t.threadVersion, t.createdAt),
+]);
+
 export const walletTransactions = sqliteTable('wallet_transactions', {
   id: text('id').primaryKey(),
   kind: text('kind').notNull(),

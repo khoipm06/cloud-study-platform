@@ -1,3 +1,8 @@
+# Thay đổi bản 1.7.1
+
+- Thêm tùy chọn Workers AI cho hỏi học liệu bằng tiếng Việt, kèm nguồn bài đọc và hạn mức sử dụng.
+- Chuẩn bị script cài và kiểm tra Judge0 CE trên AWS Academy Learner Lab để demo lab Python 3.
+
 # Thay đổi bản 1.6.1
 
 - Chuyển thanh toán từ VNPay sang mô phỏng nội bộ, có thành công/thất bại/hủy/hết hạn và xác nhận rõ không thu tiền thật.

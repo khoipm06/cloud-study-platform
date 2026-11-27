@@ -1,4 +1,4 @@
-# Cloud study platform — MVP 1.7.0
+# Cloud study platform — MVP 1.7.1
 
 Đồ án nền tảng học tập tiếng Việt. React và TypeScript chạy trên Cloudflare Workers qua Vinext. D1 lưu dữ liệu, còn R2 lưu học liệu và bản sao lưu.
 
@@ -18,7 +18,7 @@
 | Nhật ký hoạt động | Lịch sử riêng của tài khoản gồm ghi danh, mua bán, hoàn thành bài học, nộp quiz, tạo khóa và kết quả duyệt. |
 | Tin nhắn riêng | Hai thành viên cùng khóa, chặn/bỏ chặn, tắt nhận tin, trạng thái đã đọc, gỡ tin của mình, phân trang và cập nhật khi mở trang |
 | Tệp cộng đồng | PDF/ảnh trên bài viết hoặc tin nhắn, cách ly PENDING, scanner HTTP hoặc duyệt thủ công có lý do, tải có kiểm tra quyền |
-| Hỏi học liệu | Trò chuyện theo khóa, lịch sử riêng, tiếp tục/xóa hội thoại, trích đoạn có nguồn; hiện không dùng mô hình AI. Tìm đoạn chứa từ khóa trong bài đọc của khóa đã được phép học; hỗ trợ từ khóa không dấu, trích nguyên văn kèm liên kết nguồn; không sinh câu trả lời bằng AI |
+| Hỏi học liệu | Trò chuyện theo khóa, lịch sử riêng và nguồn từ bài đọc. Sau khi kết nối Workers AI, trợ lý giải thích bằng tiếng Việt và dẫn nguồn. Tra cứu trích đoạn vẫn dùng được khi AI chưa kết nối, tới hạn mức hoặc lỗi dịch vụ. |
 | Lab | Biên soạn Python 3, ví dụ công khai/test ẩn, mã khởi đầu, kết nối Judge0, chạy/chấm bất đồng bộ và lịch sử riêng. **Cần dịch vụ thực thi riêng để chạy thật.** |
 | Người tạo khóa học | Mọi tài khoản đăng nhập đều có thể soạn bài và quiz, đặt giá, gửi duyệt, theo dõi phản hồi, lưu trữ khóa và xem báo cáo của khóa mình. |
 | Quản trị | Duyệt khóa miễn phí và trả phí, cấp VND, tìm và khóa tài khoản, cấp quyền mentor, quản lý danh mục và nhật ký hệ thống |
@@ -43,6 +43,7 @@ Có sẵn 6 khóa mẫu, 18 bài đọc và quiz mẫu. Không tự tạo mentor
 | `app/dialog.tsx` | Dialog dùng chung, bàn phím và focus |
 | `app/quiz-client.tsx` | Soạn câu hỏi và xem kết quả dùng chung |
 | `app/lab-client.tsx`, `lib/lab-services.ts` | Lab Python và adapter dịch vụ thực thi |
+| `app/tutor-client.tsx`, `lib/tutor-services.ts`, `lib/tutor-ai.ts` | Hội thoại theo khóa, tra cứu nguồn và kết nối Workers AI |
 | `lib/operations.ts`, `app/mcp/route.ts` | Backup/restore, tác vụ vận hành và MCP có phân quyền |
 | `app/api/[...path]/route.ts` | API, danh tính, kiểm tra quyền, các dịch vụ cốt lõi |
 | `db/schema.ts`, `drizzle/` | Schema và migration nối tiếp |
@@ -70,7 +71,7 @@ pnpm build
 node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0000_cultured_thunderbird.sql
 ```
 
-Tiếp tục áp dụng các migration từ `0001` đến `0011_course_marketplace.sql` theo thứ tự tên tệp bằng cùng lệnh và đổi `--file`. Nếu database đã áp dụng đến `0010_simulated_payments.sql`, chỉ cần chạy `0011_course_marketplace.sql`. Mỗi migration chạy một lần.
+Tiếp tục áp dụng các migration từ `0001` đến `0012_tutor_ai_calls.sql` theo thứ tự tên tệp bằng cùng lệnh và đổi `--file`. Nếu database đang ở phiên bản 1.7.0, chỉ cần áp dụng `0012_tutor_ai_calls.sql`. Mỗi migration chạy một lần.
 
 ```sh
 pnpm dev
@@ -101,7 +102,7 @@ Người tạo có thể rút yêu cầu đang chờ để sửa bản nháp. Ad
 
 Chạy `pnpm test` để kiểm thử API với SQLite và bộ nhớ mô phỏng R2. Bộ kiểm thử bao gồm phân quyền, khóa trong hàng chờ, hai lượt mua đồng thời, lỗi ghi danh, nhật ký và khôi phục ví từ bản sao lưu. Xem `docs/ACCEPTANCE.md` để nghiệm thu bằng tài khoản thật.
 
-Runner lab, scanner và cổng gửi email cần được cấu hình riêng. Trợ lý học liệu hiện trích nguồn trong khóa học. Cấu hình dịch vụ nằm trong `docs/OPERATIONS.md`.
+Xem [hướng dẫn chạy demo Python 3 và chatbot](docs/DEMO-CLOUD.md) để thiết lập Judge0 trong AWS Academy Learner Lab và Workers AI ở gói Free. Cấu hình dịch vụ nằm trong [hướng dẫn vận hành](docs/OPERATIONS.md).
 
 ## Mới trong 1.5
 

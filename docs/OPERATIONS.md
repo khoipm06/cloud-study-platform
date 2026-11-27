@@ -1,4 +1,4 @@
-# Vận hành Cloud study platform 1.7.0
+# Vận hành Cloud study platform 1.7.1
 
 ## Cấu hình runtime
 
@@ -13,6 +13,8 @@
 | `AV_SCAN_TOKEN` | Secret Bearer của scanner nếu có |
 | `JUDGE0_URL` | URL HTTPS của dịch vụ Judge0 CE do nhóm quản lý hoặc đã được phép sử dụng; không mặc định gửi mã đến dịch vụ công cộng |
 | `JUDGE0_TOKEN` | Secret xác thực X-Auth-Token nếu provider yêu cầu |
+| `CLOUDFLARE_ACCOUNT_ID` | Account ID 32 ký tự hex của tài khoản có Workers AI |
+| `CLOUDFLARE_AI_TOKEN` | Secret API token chỉ cấp quyền Workers AI trong tài khoản đó |
 | `VAPID_PRIVATE_JWK` | Secret JSON JWK EC/P-256 có d/x/y, chỉ dùng ký Web Push ES256 |
 | `VAPID_SUBJECT` | URI liên hệ HTTPS hoặc mailto của đơn vị vận hành; website hiện dùng origin HTTPS |
 
@@ -48,7 +50,13 @@ Chuẩn bị dịch vụ Judge0 CE riêng có Python 3 (language ID 71), API `/c
 
 Mỗi test gửi giới hạn CPU 2 giây, wall 5 giây, bộ nhớ 64 MiB, stack 32 MiB, tệp 512 KiB, một process và một lần chạy. Dịch vụ thực thi phải thực sự áp dụng giới hạn/cách ly; adapter không thay thế cấu hình bảo mật hay cập nhật của provider. Mỗi lab tối đa 5 test. Hai lượt mới/phút/người, 50 lượt/ngày, một lượt đang chạy/người/lab. Chờ kết quả tối đa 2 phút; poll không nhanh hơn 3 giây. Test ẩn không trả input, expected output, stdout hoặc stderr cho người học. Lịch sử mã/kết quả chỉ chủ lượt đọc được.
 
-Các luồng lỗi/kết quả và payload provider đã kiểm thử bằng giả lập. **Chưa có provider production hoặc kiểm chứng chạy mã thật.** Không tự trỏ đến public demo, không giả kết quả. Hướng dẫn API gốc: [Judge0 CE](https://ce.judge0.com/docs).
+Các luồng lỗi/kết quả và payload provider đã kiểm thử bằng giả lập. Dùng [hướng dẫn demo](DEMO-CLOUD.md) để chạy thử trên máy của lớp và xác nhận Python 3 trước khi kết nối website. [Tài liệu API Judge0 CE](https://ce.judge0.com/docs).
+
+## Kết nối trợ lý AI
+
+Workers AI dùng model `@cf/qwen/qwen3-30b-a3b-fp8`. Mỗi lần gọi gửi câu hỏi, chủ đề của câu hỏi tiếp nối nếu có và tối đa ba trích đoạn thuộc khóa học người dùng có quyền truy cập. Câu trả lời cần dẫn số nguồn hợp lệ. Giao diện hiển thị nguồn và chế độ của từng lượt.
+
+Hạn mức trong ứng dụng là 8 lần gọi mỗi giờ cho từng tài khoản và 100 lần mỗi ngày UTC cho toàn nền tảng. Provider áp dụng hạn mức Neurons riêng. Khi thiếu nguồn, hết lượt, phản hồi lỗi hoặc quá 18 giây, trò chuyện trả kết quả tra cứu học liệu. Bảng `tutor_ai_calls` lưu lượt gọi trong 24 giờ để áp dụng hạn mức. Cấu hình hiển thị trong **Quản trị → Vận hành**, còn việc gọi được model cần được kiểm chứng bằng một câu hỏi có nguồn.
 
 ## Theo dõi
 

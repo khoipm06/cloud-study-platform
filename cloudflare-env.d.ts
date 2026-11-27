@@ -10,6 +10,8 @@ declare namespace Cloudflare {
     AV_SCAN_TOKEN?: string;
     JUDGE0_URL?: string;
     JUDGE0_TOKEN?: string;
+    CLOUDFLARE_ACCOUNT_ID?: string;
+    CLOUDFLARE_AI_TOKEN?: string;
     BOOTSTRAP_ADMIN_EMAIL?: string;
     BUCKET?: R2Bucket;
   }
