@@ -1,5 +1,7 @@
 # Cloud study platform — MVP 1.7.1
 
+AWS deployment instructions are in [AWS-DEPLOYMENT.md](docs/AWS-DEPLOYMENT.md).
+
 Đồ án nền tảng học tập tiếng Việt. React và TypeScript chạy trên Cloudflare Workers qua Vinext. D1 lưu dữ liệu, còn R2 lưu học liệu và bản sao lưu.
 
 ## Tính năng
