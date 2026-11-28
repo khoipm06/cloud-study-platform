@@ -41,10 +41,10 @@ export function AiQuizDrafts({
   if (!available && !rows.length) return null;
   return (
     <section className="panel section" style={{ padding: 16 }}>
-      <h3>AI question drafts</h3>
+      <h3>Câu hỏi do AI gợi ý</h3>
       {error && <p role="alert">{error}</p>}
       <label>
-        Source lesson
+        Bài học làm nguồn
         <select
           value={lesson}
           onChange={(event) => setLesson(event.target.value)}
@@ -57,7 +57,7 @@ export function AiQuizDrafts({
         </select>
       </label>
       <label>
-        Questions
+        Số câu hỏi
         <input
           type="number"
           min={1}
@@ -67,13 +67,19 @@ export function AiQuizDrafts({
         />
       </label>
       <label>
-        Difficulty
+        Độ khó
         <select
           value={difficulty}
           onChange={(event) => setDifficulty(event.target.value)}
         >
-          {["EASY", "MEDIUM", "HARD"].map((value) => (
-            <option key={value}>{value}</option>
+          {Object.entries({
+            EASY: "Dễ",
+            MEDIUM: "Trung bình",
+            HARD: "Khó",
+          }).map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
           ))}
         </select>
       </label>
@@ -92,7 +98,7 @@ export function AiQuizDrafts({
           })
         }
       >
-        {busy ? "Generating..." : "Generate drafts"}
+        {busy ? "Đang tạo…" : "Tạo câu hỏi nháp"}
       </button>
       {rows.map((row) => (
         <article key={row.id} style={{ marginTop: 16 }}>
@@ -101,7 +107,7 @@ export function AiQuizDrafts({
             {row.question.options.map((option: string, index: number) => (
               <li key={index}>
                 {option}
-                {index === row.question.correct ? " (correct)" : ""}
+                {index === row.question.correct ? " (đáp án đúng)" : ""}
               </li>
             ))}
           </ol>
@@ -125,9 +131,7 @@ export function AiQuizDrafts({
                   })
                 }
               >
-                {action === "ACCEPT"
-                  ? "Confirm and add to editor"
-                  : "Reject draft"}
+                {action === "ACCEPT" ? "Thêm vào bộ câu hỏi" : "Bỏ câu hỏi này"}
               </button>
             ))}
           </div>

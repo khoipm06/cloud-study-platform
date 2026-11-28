@@ -5,7 +5,7 @@ function author(s: any, u: any, c: any) {
   if (u.role !== "ADMIN" && (u.role !== "INSTRUCTOR" || c.owner_id !== u.id))
     s.fail(
       403,
-      "Only the instructor who owns the course or an administrator can generate questions",
+      "Chỉ giảng viên phụ trách hoặc quản trị viên mới có thể tạo câu hỏi cho khóa này.",
     );
   s.assertEditable(u, c);
 }
@@ -34,20 +34,20 @@ export async function aiQuizWrite(s: any, path: string[], u: any, b: any) {
   author(s, u, c);
   if (path[0] === "tutor-quiz-review") {
     if (!["ACCEPT", "REJECT"].includes(b.action))
-      s.fail(422, "Choose ACCEPT or REJECT");
+      s.fail(422, "Chọn thêm hoặc bỏ câu hỏi nháp.");
     const draft = await s.one(
       "SELECT * FROM ai_quiz_drafts WHERE id=? AND course_id=? AND status='DRAFT'",
       s.str(b.id),
       c.id,
     );
-    if (!draft) s.fail(404, "Draft not found");
+    if (!draft) s.fail(404, "Không tìm thấy câu hỏi nháp.");
     const q = b.question ?? JSON.parse(draft.data);
     if (
       !validQuiz([q]) ||
       q.options.length !== 4 ||
       q.lesson_id !== draft.lesson_id
     )
-      s.fail(422, "Invalid question");
+      s.fail(422, "Câu hỏi cần có bốn lựa chọn và một đáp án đúng.");
     await s.db().transaction(async () => {
       const claim = await s.run(
         "UPDATE ai_quiz_drafts SET status=?,data=?,version=version+1,accepted_at=? WHERE id=? AND version=? AND status='DRAFT'",
@@ -58,7 +58,7 @@ export async function aiQuizWrite(s: any, path: string[], u: any, b: any) {
         b.version,
       );
       if (!claim.meta.changes)
-        s.fail(409, "Draft changed. Reload before review.");
+        s.fail(409, "Câu hỏi nháp vừa thay đổi. Hãy tải lại trước khi duyệt.");
       if (b.action === "ACCEPT")
         await s.run(
           "INSERT INTO question_bank(course_id,id,data,updated_at) VALUES(?,?,?,?)",
@@ -82,21 +82,22 @@ export async function aiQuizWrite(s: any, path: string[], u: any, b: any) {
     count > 5 ||
     !["EASY", "MEDIUM", "HARD"].includes(difficulty)
   )
-    s.fail(422, "Choose 1 to 5 questions and a valid difficulty");
+    s.fail(422, "Chọn từ 1 đến 5 câu hỏi và độ khó.");
   const lesson = await s.one(
     "SELECT * FROM lessons WHERE id=? AND course_id=?",
     s.str(b.lesson_id),
     c.id,
   );
-  if (!lesson) s.fail(404, "Lesson not found in this course");
+  if (!lesson) s.fail(404, "Không tìm thấy bài học trong khóa này.");
   const config = aiConfiguration();
-  if (!config) s.fail(503, "AI generation is not configured");
+  if (!config) s.fail(503, "Tính năng tạo câu hỏi bằng AI chưa được bật.");
   const recent = await s.one(
     "SELECT count(*) n FROM audit WHERE actor_id=? AND action='AI_QUIZ_GENERATE' AND created_at>?",
     u.id,
     new Date(Date.now() - 3600000).toISOString(),
   );
-  if (recent.n >= 10) s.fail(429, "AI quiz generation limit reached");
+  if (recent.n >= 10)
+    s.fail(429, "Bạn đã dùng hết lượt tạo câu hỏi bằng AI trong giờ này.");
   const event = s.uid();
   await s.log(
     u,
@@ -129,7 +130,7 @@ export async function aiQuizWrite(s: any, path: string[], u: any, b: any) {
         (q) => q.options.length !== 4 || new Set(q.options).size !== 4,
       )
     )
-      s.fail(502, "AI returned invalid questions");
+      s.fail(502, "AI chưa tạo được bộ câu hỏi hợp lệ. Hãy thử lại.");
     await s
       .db()
       .batch(

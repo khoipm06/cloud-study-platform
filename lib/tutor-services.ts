@@ -179,7 +179,10 @@ export async function tutorWrite(s: any, path: string[], u: any, b: any) {
     dayStart,
   );
   if (daily.n >= 20)
-    s.fail(429, "Daily tutor limit reached (20 requests per UTC day)");
+    s.fail(
+      429,
+      "Bạn đã dùng hết 20 lượt hỏi đáp hôm nay. Hạn mức đặt lại lúc 00:00 UTC.",
+    );
   await s.env.AI?.reserve(s, u, requestId);
   try {
     let query = question;
@@ -288,11 +291,14 @@ export async function tutorWrite(s: any, path: string[], u: any, b: any) {
         )
       ).n >= 20
     )
-      s.fail(429, "Daily tutor limit reached (20 requests per UTC day)");
+      s.fail(
+        429,
+        "Bạn đã dùng hết 20 lượt hỏi đáp hôm nay. Hạn mức đặt lại lúc 00:00 UTC.",
+      );
     if (!r[0].meta.changes)
       s.fail(
         409,
-        "The conversation changed or reached 100 turns. Reload and try again.",
+        "Cuộc trò chuyện vừa thay đổi hoặc đã đủ 100 lượt. Hãy tải lại rồi thử tiếp.",
       );
     return s.json(await threadView(s, await ownThread(s, u, thread.id)), 201);
   } finally {

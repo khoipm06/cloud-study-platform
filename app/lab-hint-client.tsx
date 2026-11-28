@@ -30,12 +30,12 @@ export function LabHint({ run }: { run: any }) {
           }
         }}
       >
-        {busy ? "Thinking..." : "Get a hint"}
+        {busy ? "Đang tìm gợi ý…" : "Xem gợi ý"}
       </button>
       {error && <p role="alert">{error}</p>}
       {hint && (
         <div aria-live="polite">
-          {hint.line && <p>Check line {hint.line}.</p>}
+          {hint.line && <p>Thử xem lại dòng {hint.line}.</p>}
           <p>{hint.observation}</p>
           <p>{hint.guiding_question}</p>
         </div>

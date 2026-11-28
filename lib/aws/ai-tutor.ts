@@ -28,7 +28,10 @@ export async function reserveTutorRequest(s: any, u: any, requestId: string) {
       day,
     );
     if (count.n >= 20)
-      s.fail(429, "Daily tutor limit reached (20 requests per UTC day)");
+      s.fail(
+        429,
+        "Bạn đã dùng hết 20 lượt hỏi đáp hôm nay. Hạn mức đặt lại lúc 00:00 UTC.",
+      );
     await s.run(
       "INSERT INTO ai_daily_reservations(user_id,request_id,day,expires_at) VALUES(?,?,?,?)",
       u.id,
