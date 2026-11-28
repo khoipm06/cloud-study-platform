@@ -5,8 +5,8 @@ const normalize = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036
 const followUp = (text: string) => /^(giai thich them|noi ro hon|vi du|cho vi du|tiep tuc|tai sao vay)$/.test(normalize(text));
 
 function tutorMode(s: any) {
-  const ai_configured = tutorAiConfigured(s.env);
-  return { ai_configured, mode: ai_configured ? 'WORKERS_AI' : 'EXTRACTIVE_SEARCH' };
+  const ai_configured = s.env.AI ? s.env.AI.configured() : tutorAiConfigured(s.env);
+  return { ai_configured, mode: ai_configured ? (s.env.AI?'RAG':'WORKERS_AI') : 'EXTRACTIVE_SEARCH' };
 }
 
 async function ownThread(s: any, u: any, id: any, requireAccess = true) {
@@ -59,6 +59,11 @@ export async function tutorWrite(s: any, path: string[], u: any, b: any) {
     return s.json(await threadView(s, thread));
   }
   s.checkVersion(thread, b);
+  const dayStart=s.now().slice(0,10)+'T00:00:00.000Z';
+  const daily=await s.one('SELECT count(*) n FROM tutor_messages m JOIN tutor_threads t ON t.id=m.thread_id WHERE t.user_id=? AND m.created_at>=?',u.id,dayStart);
+  if(daily.n>=20)s.fail(429,'Daily tutor limit reached (20 requests per UTC day)');
+  await s.env.AI?.reserve(s,u,requestId);
+  try {
   let query = question;
   if (followUp(question)) {
     const recent: { question: string }[] = await s.all('SELECT question FROM tutor_messages WHERE thread_id=? ORDER BY created_at DESC,id DESC LIMIT 6', thread.id);
@@ -66,24 +71,28 @@ export async function tutorWrite(s: any, path: string[], u: any, b: any) {
     if (topic) query = topic.question;
   }
   const found = await searchCourseMaterials(s, u, thread.course_id, query);
-  const citations = found.results.slice(0, 3);
+  let citations = found.results.slice(0, 4);
   const extractedAnswer = citations.length
     ? 'Mình tìm thấy các trích đoạn sau trong bài đọc của khóa học. Bạn có thể mở nguồn để đọc đầy đủ.'
     : 'Chưa tìm thấy trích đoạn phù hợp trong bài đọc của khóa này. Hãy thử tên khái niệm hoặc từ khóa cụ thể hơn.';
-  const generated = await generateTutorAnswer(s, u.id, thread, question, query === question ? '' : query.slice(0, 450), citations);
+  const rag=await s.env.AI?.tutor(s,u,thread,question,found.results,AbortSignal.timeout(30000));
+  const generated=s.env.AI?rag?.answer:await generateTutorAnswer(s,u.id,thread,question,query===question?'':query.slice(0,450),citations);
+  if(rag)citations=rag.citations;
   const answer = generated ?? extractedAnswer;
-  const mode = generated ? 'WORKERS_AI' : 'EXTRACTIVE_SEARCH';
+  const mode = generated ? (s.env.AI?'RAG':'WORKERS_AI') : 'EXTRACTIVE_SEARCH';
   const id = s.uid(), timestamp = s.now();
   const r = await s.db().batch([
     s.statement(`INSERT INTO tutor_messages(id,thread_id,request_id,question,answer,citations,mode,created_at)
       SELECT ?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM tutor_threads WHERE id=? AND user_id=? AND version=?)
       AND (SELECT count(*) FROM tutor_messages WHERE thread_id=?)<100
-      AND (SELECT count(*) FROM tutor_messages m JOIN tutor_threads t ON t.id=m.thread_id WHERE t.user_id=? AND m.created_at>?)<60`,
+      AND (SELECT count(*) FROM tutor_messages m JOIN tutor_threads t ON t.id=m.thread_id WHERE t.user_id=? AND m.created_at>=?)<20`,
       id, thread.id, requestId, question, answer, JSON.stringify(citations), mode, timestamp, thread.id, u.id, b.version,
-      thread.id, u.id, new Date(Date.now() - 3600000).toISOString()),
+      thread.id, u.id, dayStart),
     s.statement(`UPDATE tutor_threads SET title=CASE WHEN title='Cuộc trò chuyện mới' THEN ? ELSE title END,version=version+1,updated_at=?
       WHERE id=? AND user_id=? AND version=? AND EXISTS(SELECT 1 FROM tutor_messages WHERE id=?)`, question.slice(0, 100), timestamp, thread.id, u.id, b.version, id)
   ]);
-  if (!r[0].meta.changes) s.fail(409, 'Cuộc trò chuyện vừa thay đổi hoặc đã đạt giới hạn 100 lượt/cuộc, 60 lượt/giờ. Hãy tải lại.');
+  if(!r[0].meta.changes&&(await s.one('SELECT count(*) n FROM tutor_messages m JOIN tutor_threads t ON t.id=m.thread_id WHERE t.user_id=? AND m.created_at>=?',u.id,dayStart)).n>=20)s.fail(429,'Daily tutor limit reached (20 requests per UTC day)');
+  if (!r[0].meta.changes) s.fail(409, 'The conversation changed or reached 100 turns. Reload and try again.');
   return s.json(await threadView(s, await ownThread(s, u, thread.id)), 201);
+  } finally { await s.env.AI?.release(s,u,requestId); }
 }
