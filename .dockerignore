@@ -1,0 +1,17 @@
+.git
+.github
+node_modules
+.next
+dist
+.sites-runtime
+.wrangler
+.env*
+!.env.production.example
+*.pem
+!certs/rds-global-bundle.pem
+*.key
+*.zip
+*.tar.gz
+coverage
+infra/.terraform
+*.tfstate*

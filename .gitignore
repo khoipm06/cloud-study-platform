@@ -1,5 +1,5 @@
 # Dependencies
-/node_modules/
+/node_modules
 /.pnp
 .pnp.*
 # Keep authored Yarn tooling if the project adopts Yarn.
@@ -43,3 +43,11 @@ yarn-error.log*
 
 # OS metadata
 .DS_Store
+
+# Deployment examples are templates, never real credentials.
+!.env.production.example
+/infra/.terraform/
+/infra/*.tfstate*
+/infra/*.tfvars
+/build/
+/certs/

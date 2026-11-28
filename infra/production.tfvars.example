@@ -1,0 +1,24 @@
+# Replace these deployment inputs. Secret values never belong in this file.
+name                        = "cloud-study-platform"
+aws_region                  = "ap-southeast-1"
+domain_name                 = "study.example.com"
+zone_id                     = "REPLACE_WITH_ROUTE53_ZONE_ID"
+alarm_email                 = "operator@example.com"
+github_repository           = "your-organization/cloud-study-platform"
+github_oidc_provider_arn    = "arn:aws:iam::123456789012:oidc-provider/token.actions.githubusercontent.com"
+create_github_oidc_provider = false
+image_tag                   = "REPLACE_WITH_IMMUTABLE_COMMIT_SHA"
+bootstrap                   = true
+attach_app_db_secret        = false
+enable_deletion_protection  = true
+secret_recovery_window_days = 30
+force_destroy_bucket        = false
+ai_enabled                  = false
+ai_provider                 = "bedrock"
+bedrock_chat_model_id       = ""
+bedrock_model_arns          = []
+openai_base_url             = ""
+openai_chat_model           = ""
+openai_embedding_model      = ""
+openai_disable_thinking     = false
+openai_embedding_input_type = false
