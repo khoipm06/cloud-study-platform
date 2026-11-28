@@ -41,6 +41,7 @@ jobs:
       - run: pnpm build:aws
         env:
           APP_RUNTIME: aws
+      - run: node tests/standalone-pdf.mjs
       - uses: hashicorp/setup-terraform@v3
       - run: terraform -chdir=infra init -backend=false && terraform -chdir=infra validate
   deploy:

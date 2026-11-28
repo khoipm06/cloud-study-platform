@@ -42,7 +42,10 @@ variable "api_gateway_certificate_arn" {
   default     = ""
   description = "Validated ACM certificate in the API Gateway region."
 }
-variable "github_repository" { type = string }
+variable "github_repository" {
+  type        = string
+  description = "Repository segment of the GitHub OIDC subject, including owner and repository IDs when the immutable format is enabled."
+}
 variable "bedrock_model_arns" {
   type    = list(string)
   default = []

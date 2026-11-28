@@ -610,7 +610,7 @@ async function handler(req: Request) {
       });
     }
     if (read) fail(404, "Đường dẫn không tồn tại.");
-    if (path[0] === "tutor-document") return tutorUpload(services(), req, u);
+    if (path[0] === "tutor-document") return await tutorUpload(services(), req, u);
     if (path[0] === "backup-import")
       return await portableBackupImport(services(), req, u);
     if (env.DIRECT_UPLOAD) {
