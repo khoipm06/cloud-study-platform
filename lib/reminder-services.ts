@@ -142,7 +142,7 @@ export async function calendarRead(s: any, req: Request, path: string[], u: any)
     ORDER BY x.starts_at,x.id LIMIT 1001`,u.id,new Date(from!).toISOString(),new Date(to!).toISOString());
   if (rows.length>1000) s.fail(422,'Quá 1.000 phiên học. Hãy chọn khoảng lịch ngắn hơn.');
   const pref=await s.one('SELECT reminders_enabled FROM learning_preferences WHERE user_id=?',u.id);
-  return new Response(studyCalendar(rows,new URL(req.url).origin,pref?.reminders_enabled!==0,s.now()),{headers:{
+  return new Response(studyCalendar(rows,s.env.APP_ORIGIN||new URL(req.url).origin,pref?.reminders_enabled!==0,s.now()),{headers:{
     'Content-Type':'text/calendar; charset=utf-8','Content-Disposition':'attachment; filename="cloud-study.ics"',
     'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff',
   }});

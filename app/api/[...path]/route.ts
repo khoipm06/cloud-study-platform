@@ -2,7 +2,7 @@ import {authPublic,authRead,authWrite,passwordIdentity,hasPasswordSession} from 
 import {commercePublic,commerceRead,commerceWrite} from '../../../lib/commerce-services';
 import {accountWalletBalance,legacySaleReview,marketplaceRead,marketplaceWrite} from '../../../lib/marketplace';
 import {socialRead,socialWrite,socialUpload} from '../../../lib/social-services';
-import { env } from 'cloudflare:workers';
+import { env } from '../../../lib/runtime';
 import { getChatGPTUser } from '../../chatgpt-auth';
 import {seedCourses} from '../../../lib/seed';
 import {grade,redact,validQuiz,validAnswers,fileKind,videoSource, type Question} from '../../../lib/rules';
@@ -21,19 +21,21 @@ function fail(s:number,m:string):never{throw new Failure(s,m);}
 const json=(v:any,s=200)=>Response.json(v,{status:s,headers:{'Cache-Control':'no-store'}});
 function db(){if(!env.DB)fail(503,'Cơ sở dữ liệu chưa sẵn sàng.');return env.DB!;}
 function statement(sql:string,...args:any[]){return db().prepare(sql).bind(...args);}
-async function one(sql:string,...args:any[]){return statement(sql,...args).first<any>();}
-async function all(sql:string,...args:any[]){return (await statement(sql,...args).all<any>()).results;}
+async function one(sql:string,...args:any[]):Promise<any>{return statement(sql,...args).first();}
+async function all(sql:string,...args:any[]):Promise<any[]>{return (await statement(sql,...args).all()).results;}
 async function run(sql:string,...args:any[]){return statement(sql,...args).run();}
 function str(v:any,min=1,max=150){if(typeof v!=='string'||v.trim().length<min||v.length>max)fail(422,`Nội dung cần từ ${min} đến ${max} ký tự.`);return v.trim();}
 async function log(u:any,action:string,resource:string,reason=''){await run('INSERT INTO audit(id,actor_id,action,resource,created_at,reason,request_id) VALUES(?,?,?,?,?,?,?)',uid(),u.id,action,resource,now(),String(reason).slice(0,1000),uid());}
 async function normalizeMemberRole(u:any){
- if(u.role==='ADMIN'||u.role==='LEARNER')return u;
+ if(u.role==='ADMIN'||u.role==='LEARNER'||(process.env.APP_RUNTIME==='aws'&&u.role==='INSTRUCTOR'))return u;
  await run("UPDATE members SET role='LEARNER',version=version+1 WHERE id=? AND role NOT IN ('ADMIN','LEARNER')",u.id);
  const member=await one('SELECT * FROM members WHERE id=?',u.id);
  if(!member||member.blocked)fail(403,'Tài khoản đã bị tạm khóa.');
  return {...member,auth_provider:u.auth_provider};
 }
 async function identity(req:Request){
+ const path=new URL(req.url).pathname.replace(/^\/api\//,'').split('/');
+ const service=await env.AUTH_SERVICE?.(services(),req,path);if(service)return service;
  const local=await passwordIdentity(services(),req);if(local)return normalizeMemberRole(local);
  const i=await getChatGPTUser(); if(!i)fail(401,'Đăng nhập để lưu hành trình học của bạn.');
  // Bootstrap requires an explicit operator-provided identity; public visitors never claim admin.
@@ -98,12 +100,12 @@ async function detail(u:any,id:string){const c=await course(id);await access(u,c
  return {...c,quiz:owns(u,c)?JSON.parse(c.quiz):undefined,quiz_count:JSON.parse(c.quiz).length,last_lesson_id:(await one('SELECT last_lesson_id FROM enrollments WHERE course_id=? AND user_id=?',id,u.id))?.last_lesson_id,enrolled,can_edit:canEdit(u,c),can_manage:owns(u,c),review,lessons:ls.map(l=>({...l,content:canRead?l.content:undefined,video_url:canRead?l.video_url:undefined,completed:done.some(d=>d.lesson_id===l.id),note:n.find(x=>x.lesson_id===l.id)?.body||'',materials:fs.filter(f=>f.lesson_id===l.id)}))};
 }
 async function attemptView(a:any,u:any){const q=JSON.parse(a.snapshot);return {...a,snapshot:undefined,questions:a.status==='SUBMITTED'?q:redact(q),answers:JSON.parse(a.answers),review_lessons:a.status==='SUBMITTED'?await recommendations(services(),u,a):[]};}
-function services(){return {one,all,run,statement,db,course,lesson,owns,canEdit,assertEditable,editGuard,legacySaleReview,access,fail,json,str,checkVersion,log,now,uid,env};}
+export function services(){return {one,all,run,statement,db,course,lesson,owns,canEdit,assertEditable,editGuard,legacySaleReview,access,fail,json,str,checkVersion,log,now,uid,env};}
 async function handler(req:Request){let requestLease:string|undefined;try{
  const path=new URL(req.url).pathname.replace(/^\/api\//,'').split('/');
- if(path[0]==='health'){if(path[1]!=='ready')return json({ok:true});const checks={database:false,storage:false};try{checks.database=!!await one('SELECT 1 ok');}catch{}try{await env.BUCKET!.head('__readiness_probe__');checks.storage=true;}catch{}return json({ok:checks.database&&checks.storage,checks},checks.database&&checks.storage?200:503);}
+ if(path[0]==='health'){if(path[1]!=='ready'&&new URL(req.url).searchParams.get('probe')!=='ready')return json({ok:true});const checks={database:false,storage:false};try{checks.database=!!await one('SELECT 1 ok');}catch{}try{if(env.BUCKET.ready)await env.BUCKET.ready();else await env.BUCKET!.head('__readiness_probe__');checks.storage=true;}catch{}return json({ok:checks.database&&checks.storage,checks},checks.database&&checks.storage?200:503);}
  const read=req.method==='GET';
- if(!read){if(req.headers.get('x-mo-hoc')!=='1')fail(403,'Thiếu xác nhận nguồn yêu cầu.');const origin=req.headers.get('origin');if(origin&&origin!==new URL(req.url).origin)fail(403,'Nguồn yêu cầu không hợp lệ.');}
+ if(!read){if(req.headers.get('x-mo-hoc')!=='1')fail(403,'Thiếu xác nhận nguồn yêu cầu.');const origin=req.headers.get('origin');if(origin&&origin!==(env.APP_ORIGIN||new URL(req.url).origin))fail(403,'Nguồn yêu cầu không hợp lệ.');}
  if(read&&path[0]==='catalog'){await initializeFeatures(services());return publicCatalog(services(),req);}
  if(read&&path[0]==='courses'&&path[1]&&!hasPasswordSession(req)&&!await getChatGPTUser()){
  const c=await course(path[1]);if(c.status!=='PUBLISHED'||c.hidden||c.sale_pending_review)fail(404,'Không tìm thấy khóa học.');
@@ -116,6 +118,7 @@ async function handler(req:Request){let requestLease:string|undefined;try{
  const publicCommerce=await commercePublic(services(),req,path);if(publicCommerce)return publicCommerce;
  const u=await identity(req);await seed(u);await upgradeSampleQuiz(u);await initializeFeatures(services());
  if(read){const reminders=await reminderRead(services(),req,path,u);if(reminders)return reminders;const calendar=await calendarRead(services(),req,path,u);if(calendar)return calendar;}
+ if(read&&env.AI_READ){const result=await env.AI_READ(services(),req,path,u);if(result)return result;}
  if(read){const tutorResult=await tutorRead(services(),req,path,u);if(tutorResult)return tutorResult;const authResult=await authRead(services(),path,u);if(authResult)return authResult;const socialResult=await socialRead(services(),req,path,u);if(socialResult)return socialResult;const commerceResult=await commerceRead(services(),req,path,u);if(commerceResult)return commerceResult;const labResponse=await labRead(services(),req,path,u);if(labResponse)return labResponse;const operations=await operationsRead(services(),req,path,u);if(operations)return operations;const advanced=await advancedRead(services(),req,path,u);if(advanced)return advanced;const learning=await learningRead(services(),req,path,u);if(learning)return learning;const extra=await featureRead(services(),req,path,u);if(extra)return extra;}
  if(read){const market=await marketplaceRead(services(),req,path,u);if(market)return market;}
  if(read&&path[0]==='state')return json(await state(u));
@@ -124,9 +127,10 @@ async function handler(req:Request){let requestLease:string|undefined;try{
  if(u.role!=='ADMIN')fail(403,'Chỉ quản trị viên có quyền truy cập.');
  return json({members:await all("SELECT id,name,email,CASE WHEN role='ADMIN' THEN 'ADMIN' ELSE 'LEARNER' END role,blocked,is_mentor,version,created_at FROM members ORDER BY created_at DESC LIMIT 20"),audit:await all('SELECT a.*,m.name FROM audit a LEFT JOIN members m ON m.id=a.actor_id ORDER BY a.created_at DESC LIMIT 50'),stats:await one("SELECT (SELECT count(*) FROM members) users,(SELECT count(*) FROM enrollments) enrollments,((SELECT count(*) FROM attempts WHERE status='SUBMITTED')+(SELECT count(*) FROM named_quiz_attempts WHERE status='SUBMITTED')) quizzes")});}
  if(read&&path[0]==='attempts'&&path[1]){const a=await one('SELECT * FROM attempts WHERE id=? AND user_id=?',path[1],u.id);if(!a)fail(404,'Không tìm thấy lượt làm bài.');if(a.status!=='SUBMITTED')await access(u,await course(a.course_id));return json(await attemptView(a,u));}
- if(read&&path[0]==='files'&&path[1]){const f=await one("SELECT * FROM materials WHERE id=? AND status='READY'",path[1]);if(!f)fail(404,'Không tìm thấy tài liệu.');await lesson(u,f.lesson_id);const obj=await env.BUCKET!.get(f.object_key);if(!obj)fail(404,'Tệp không còn khả dụng.');return new Response(obj!.body,{headers:{'Content-Type':f.mime,'Content-Disposition':`attachment; filename*=UTF-8''${encodeURIComponent(f.name)}`,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});}
+ if(read&&path[0]==='files'&&path[1]){const f=await one("SELECT * FROM materials WHERE id=? AND status='READY'",path[1]);if(!f)fail(404,'Không tìm thấy tài liệu.');await lesson(u,f.lesson_id);if(env.BUCKET.download)return Response.redirect(await env.BUCKET.download(f.object_key,f.name,f.mime),303);const obj=await env.BUCKET!.get(f.object_key);if(!obj)fail(404,'Tệp không còn khả dụng.');return new Response(obj!.body,{headers:{'Content-Type':f.mime,'Content-Disposition':`attachment; filename*=UTF-8''${encodeURIComponent(f.name)}`,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});}
  if(read)fail(404,'Đường dẫn không tồn tại.');
  if(path[0]==='backup-import')return await portableBackupImport(services(),req,u);
+ if(env.DIRECT_UPLOAD){const uploaded=await env.DIRECT_UPLOAD(services(),req,path,u);if(uploaded)return uploaded;if(['upload','community-upload'].includes(path[0]))return json({error:'Use the direct upload URL endpoint',direct_upload:true},409);}
  if(path[0]==='community-upload')return await socialUpload(services(),req,u);
  if(path[0]==='upload'){
  const length=Number(req.headers.get('content-length')||0);if(length>11*1024*1024)fail(413,'Tệp quá lớn.');
@@ -139,6 +143,7 @@ async function handler(req:Request){let requestLease:string|undefined;try{
  const raw=await req.text();if(raw.length>524288)fail(413,'Yêu cầu quá lớn.');let b:any;try{b=JSON.parse(raw||'{}');}catch{fail(400,'Dữ liệu JSON không hợp lệ.');}
  if(!b||typeof b!=='object'||Array.isArray(b))fail(400,'Dữ liệu phải là một đối tượng JSON.');
  if(!['backup-restore','operations-run','backup-preview'].includes(path[0])&&await one("SELECT 1 FROM operation_leases WHERE key='restore' AND expires_at>?",now()))fail(503,'Dữ liệu đang được khôi phục. Vui lòng thử lại sau.');
+ if(env.AI_WRITE){const result=await env.AI_WRITE(services(),path,u,b);if(result)return result;}
  const tutorResult=await tutorWrite(services(),path,u,b);if(tutorResult)return tutorResult;
  const authResult=await authWrite(services(),path,u,b);if(authResult)return authResult;
  const reminderResult=await reminderWrite(services(),path,u,b);if(reminderResult)return reminderResult;

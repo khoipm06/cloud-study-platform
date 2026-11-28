@@ -18,7 +18,7 @@ export async function issueEmailToken(s: any, req: Request, account: any, purpos
   const hash = await tokenHash(token), id = s.uid(), expires = new Date(Date.now() + (purpose === 'VERIFY' ? 86400000 : 1800000)).toISOString();
   await s.run('INSERT INTO email_tokens(token_hash,user_id,email,purpose,credential_version,expires_at,created_at) VALUES(?,?,?,?,?,?,?)',
     hash, account.user_id, account.email, purpose, account.version, expires, s.now());
-  const link = new URL(req.url).origin + '/#auth/' + (purpose === 'VERIFY' ? 'verify/' : 'reset/') + token;
+  const link = (s.env.APP_ORIGIN || new URL(req.url).origin) + '/#auth/' + (purpose === 'VERIFY' ? 'verify/' : 'reset/') + token;
   const text = purpose === 'VERIFY'
     ? `Cloud study platform — Xác minh địa chỉ email\n\nMở liên kết và chọn Xác minh email trong 24 giờ:\n${link}\n\nTài khoản vẫn cần quản trị duyệt. Nếu không yêu cầu, bạn có thể bỏ qua email này.`
     : `Cloud study platform — Đặt lại mật khẩu\n\nMở liên kết để đặt mật khẩu mới trong 30 phút:\n${link}\n\nNếu không yêu cầu, bạn có thể bỏ qua email này. Mật khẩu chưa bị thay đổi.`;
