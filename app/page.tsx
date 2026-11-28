@@ -1256,7 +1256,7 @@ export default function App() {
                       </div>
                       <h1>Khóa học của tôi</h1>
                       <p>
-                        {enrolled.length} khóa đã ghi danh ·{" "}
+                        {enrolled.length} khóa học đã tham gia ·{" "}
                         {enrolled.filter((c) => pct(c) === 100).length} khóa
                         hoàn thành
                       </p>
@@ -1277,7 +1277,7 @@ export default function App() {
                   ) : (
                     <Blank
                       title="Hành trình của bạn đang chờ"
-                      body="Ghi danh một khóa học để bắt đầu. Tiến độ sẽ được lưu khi bạn hoàn thành từng bài."
+                      body="Tham gia một khóa học để bắt đầu. Tiến độ được lưu sau mỗi bài bạn hoàn thành."
                       action={
                         u ? (
                           <button
@@ -1519,8 +1519,8 @@ export default function App() {
                                     const c = await loadCurrent();
                                     setToast(
                                       paid
-                                        ? "Đã mua và ghi danh khóa học."
-                                        : "Đã ghi danh. Chúc bạn học vui!",
+                                        ? "Đã mua khóa học. Bạn có thể bắt đầu học."
+                                        : "Bạn đã tham gia khóa học.",
                                     );
                                     if (c.lessons.length) openLesson(c);
                                   }}
@@ -1606,7 +1606,7 @@ export default function App() {
                                   current.enrolled || current.can_manage
                                     ? nav(`learn/${current.id}/${l.id}`)
                                     : setToast(
-                                        "Ghi danh khóa học để mở bài này.",
+                                        "Tham gia khóa học để mở bài này.",
                                       )
                                 }
                               >
@@ -1691,8 +1691,8 @@ export default function App() {
                         if (typeof l.content !== "string")
                           return (
                             <Blank
-                              title="Ghi danh để bắt đầu"
-                              body="Bạn cần ghi danh trước khi đọc nội dung và lưu tiến độ."
+                              title="Tham gia để bắt đầu"
+                              body="Tham gia khóa học để đọc bài và lưu tiến độ."
                               action={
                                 <button
                                   className="btn primary"
@@ -2250,7 +2250,7 @@ export default function App() {
                             <th>Trạng thái</th>
                             <th>Giá</th>
                             <th>Bài học</th>
-                            <th>Ghi danh</th>
+                            <th>Người tham gia</th>
                             <th />
                           </tr>
                         </thead>
@@ -2386,7 +2386,7 @@ export default function App() {
                     <div className="admin-stats">
                       {[
                         [admin?.stats?.users || 0, "Người dùng"],
-                        [admin?.stats?.enrollments || 0, "Lượt ghi danh"],
+                        [admin?.stats?.enrollments || 0, "Lượt tham gia"],
                         [admin?.stats?.quizzes || 0, "Quiz đã nộp"],
                       ].map(([n, t]) => (
                         <div className="panel" key={t}>
@@ -2509,7 +2509,7 @@ export default function App() {
           {modal.type === "signin" && (
             <>
               <p className="muted">
-                Đăng nhập để ghi danh, lưu tiến độ và đặt mục tiêu học của riêng
+                Đăng nhập để tham gia khóa học, lưu tiến độ và đặt mục tiêu học của riêng
                 bạn.
               </p>
               <div className="modal-actions">{signIn}</div>
@@ -2565,30 +2565,18 @@ export default function App() {
                 Chọn một nhịp học vừa sức, từ 1 đến 30 bài mỗi tuần.
               </p>
               <div className="modal-actions">
-                {u.auth_provider === "PASSWORD" ? (
-                  <button
-                    type="button"
-                    className="text-btn muted"
-                    onClick={() =>
-                      mutate(async () => {
-                        await api("auth-logout", {});
-                        setModal(null);
-                        await refresh();
-                        nav("home");
-                      })
-                    }
-                  >
-                    <LogOut size={16} /> Đăng xuất
-                  </button>
-                ) : (
-                  <a
-                    className="text-btn muted"
-                    href="/signout-with-chatgpt?return_to=/"
-                    target="_top"
-                  >
-                    <LogOut size={16} /> Đăng xuất
-                  </a>
-                )}
+                <button
+                  type="button"
+                  className="text-btn muted"
+                  onClick={() => mutate(async () => {
+                    await api("auth-logout", {});
+                    setModal(null);
+                    await refresh();
+                    nav("home");
+                  })}
+                >
+                  <LogOut size={16} /> Đăng xuất
+                </button>
                 <button className="btn primary" disabled={busy}>
                   Lưu thay đổi
                 </button>
@@ -2984,7 +2972,7 @@ export default function App() {
           {modal.type === "archive" && (
             <>
               <p>
-                Khóa sẽ dừng nhận ghi danh mới. Người đã ghi danh vẫn có thể học
+                Khóa sẽ ngừng nhận học viên mới. Người đã tham gia vẫn có thể học
                 tiếp và xem lịch sử.
               </p>
               <div className="modal-actions">

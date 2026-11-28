@@ -11,6 +11,48 @@ import {
 import { featureApi as api } from "./features-client";
 import { Dialog } from "./dialog";
 import { EmailAccountActions } from "./email-client";
+
+function supportsPasskeys() {
+  return (
+    typeof window !== "undefined" &&
+    window.isSecureContext &&
+    !!window.PublicKeyCredential
+  );
+}
+
+async function promptPasskey(kind: "get" | "create", options: any) {
+  if (!supportsPasskeys())
+    throw new Error("Trình duyệt này chưa hỗ trợ passkey.");
+  if (
+    (kind === "get" && !PublicKeyCredential.parseRequestOptionsFromJSON) ||
+    (kind === "create" && !PublicKeyCredential.parseCreationOptionsFromJSON) ||
+    !PublicKeyCredential.prototype.toJSON
+  )
+    await import("webauthn-polyfills");
+  try {
+    const credential =
+      kind === "get"
+        ? await navigator.credentials.get({
+            publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(options),
+          })
+        : await navigator.credentials.create({
+            publicKey:
+              PublicKeyCredential.parseCreationOptionsFromJSON(options),
+          });
+    if (!(credential instanceof PublicKeyCredential))
+      throw new Error("Không nhận được passkey.");
+    return credential.toJSON();
+  } catch (error) {
+    if (
+      error instanceof DOMException &&
+      ["NotAllowedError", "AbortError"].includes(error.name)
+    )
+      throw new Error("Bạn đã hủy hoặc yêu cầu passkey đã hết thời gian.");
+    if (error instanceof DOMException && error.name === "InvalidStateError")
+      throw new Error("Thiết bị này đã có passkey cho tài khoản.");
+    throw error;
+  }
+}
 function useTask() {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
@@ -37,7 +79,9 @@ function useTask() {
 }
 export function AuthPage({ onDone }: { onDone: () => Promise<any> }) {
   const [config, setConfig] = useState<any>(null);
+  const [passkeySupported, setPasskeySupported] = useState(false);
   useEffect(() => {
+    setPasskeySupported(supportsPasskeys());
     api("auth-config")
       .then(setConfig)
       .catch(() => {});
@@ -228,13 +272,23 @@ export function AuthPage({ onDone }: { onDone: () => Promise<any> }) {
                 ? "Về đăng nhập"
                 : "Quên mật khẩu / mã dự phòng"}
             </button>
-            <a
-              className="text-btn"
-              href="/signin-with-chatgpt?return_to=/"
-              target="_top"
-            >
-              <ShieldCheck size={14} /> Đăng nhập bằng ChatGPT
-            </a>
+            {mode === "login" && config?.passkeys && passkeySupported && (
+              <button
+                type="button"
+                className="text-btn"
+                disabled={busy}
+                onClick={() =>
+                  run(async () => {
+                    const { id, options } = await api("passkey-start", {});
+                    const credential = await promptPasskey("get", options);
+                    await api("passkey-finish", { id, credential });
+                    await onDone();
+                  })
+                }
+              >
+                <ShieldCheck size={14} /> Đăng nhập bằng passkey
+              </button>
+            )}
           </div>
         </div>
       </section>
@@ -313,134 +367,110 @@ export function PasswordSettings({
 }) {
   const [open, setOpen] = useState(false),
     [remaining, setRemaining] = useState<number | null>(null),
-    [enabled, setEnabled] = useState(false),
-    [recovery, setRecovery] = useState<string[]>([]);
+    [credentials, setCredentials] = useState<
+      { id: string; created_at: string }[] | null
+    >(null),
+    [passkeyAction, setPasskeyAction] = useState<string | null>(null);
   const { busy, error, run } = useTask();
+  const loadPasskeys = async () => setCredentials(await api("passkey-list"));
   useEffect(() => {
     api("account-security")
-      .then((r) => {
-        setRemaining(r.recovery_remaining);
-        setEnabled(r.password_enabled);
-      })
+      .then((r) => setRemaining(r.recovery_remaining))
       .catch(() => setRemaining(null));
+    if (supportsPasskeys())
+      api("auth-config")
+        .then((config) => config.passkeys && loadPasskeys())
+        .catch(() => {});
   }, [user.id]);
-  if (user.auth_provider !== "PASSWORD")
-    return (
-      <section className="security-settings">
-        <h3>
-          <KeyRound size={16} /> Mật khẩu riêng cho tài khoản hiện có
-        </h3>
-        <p className="form-help">
-          Thêm mật khẩu để đăng nhập bằng email, giữ nguyên dữ liệu và quyền
-          hiện có. Bạn vẫn có thể dùng ChatGPT.
-        </p>
-        {enabled && !recovery.length ? (
-          <p className="learning-notice">
-            Tài khoản đã có mật khẩu riêng. Đăng nhập bằng email để quản lý mật
-            khẩu.
-          </p>
-        ) : !recovery.length ? (
-          <>
-            <button className="text-btn" onClick={() => setOpen(!open)}>
-              Thêm mật khẩu riêng
-            </button>
-            {open && (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const f = Object.fromEntries(new FormData(e.currentTarget));
-                  run(async () => {
-                    if (f.password !== f.confirm_password)
-                      throw new Error("Hai mật khẩu cần giống nhau.");
-                    const r = await api("password-enable", {
-                      password: f.password,
-                    });
-                    setRecovery(r.recovery_codes);
-                    setEnabled(true);
-                  });
-                }}
-              >
-                {error && (
-                  <div className="alert" role="alert">
-                    {error}
-                  </div>
-                )}
-                <label>
-                  Mật khẩu mới
-                  <input
-                    name="password"
-                    type="password"
-                    autoComplete="new-password"
-                    required
-                    minLength={15}
-                    maxLength={128}
-                  />
-                </label>
-                <label>
-                  Nhập lại mật khẩu
-                  <input
-                    name="confirm_password"
-                    type="password"
-                    autoComplete="new-password"
-                    required
-                    minLength={15}
-                    maxLength={128}
-                  />
-                </label>
-                <div className="modal-actions">
-                  <button className="btn primary" disabled={busy}>
-                    Thêm mật khẩu & tạo mã khôi phục
-                  </button>
-                </div>
-              </form>
-            )}
-          </>
-        ) : (
-          <>
-            <p className="learning-notice">
-              Đã thêm mật khẩu. Lưu ngay 5 mã dưới đây; chỉ hiển thị một lần,
-              mỗi mã dùng một lần.
-            </p>
-            <div className="recovery-codes">
-              {recovery.map((c) => (
-                <code key={c}>{c}</code>
-              ))}
-            </div>
-            <button
-              className="btn secondary"
-              onClick={() => {
-                const url = URL.createObjectURL(
-                  new Blob(
-                    [
-                      "Cloud study platform — mã khôi phục\n\n" +
-                        recovery.join("\n"),
-                    ],
-                    { type: "text/plain;charset=utf-8" },
-                  ),
-                );
-                const a = document.createElement("a");
-                a.href = url;
-                a.download = "cloud-study-recovery-codes.txt";
-                a.click();
-                URL.revokeObjectURL(url);
-              }}
-            >
-              Tải mã khôi phục
-            </button>
-            <div className="modal-actions">
-              <button className="btn primary" onClick={() => setRecovery([])}>
-                Tôi đã lưu các mã
-              </button>
-            </div>
-          </>
-        )}
-      </section>
-    );
   return (
     <section className="security-settings">
       <h3>
         <KeyRound size={16} /> Bảo mật tài khoản riêng
       </h3>
+      {credentials && (
+        <div className="email-actions">
+          <h4>Passkey</h4>
+          <p className="form-help">
+            Dùng khóa bảo mật, mã PIN hoặc sinh trắc học của thiết bị để đăng
+            nhập.
+          </p>
+          {credentials.map((credential) => (
+            <div key={credential.id}>
+              <span>
+                Đã thêm ngày{" "}
+                {new Date(credential.created_at).toLocaleDateString("vi-VN")}
+              </span>{" "}
+              <button
+                type="button"
+                className="text-btn"
+                disabled={busy}
+                onClick={() => setPasskeyAction(credential.id)}
+              >
+                Xóa
+              </button>
+            </div>
+          ))}
+          <button
+            type="button"
+            className="btn secondary"
+            disabled={busy || credentials.length >= 5}
+            onClick={() => setPasskeyAction("add")}
+          >
+            Thêm passkey
+          </button>
+          {passkeyAction && (
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                const password = new FormData(event.currentTarget).get(
+                  "password",
+                );
+                run(async () => {
+                  if (passkeyAction === "add") {
+                    const { id, options } = await api("passkey-add", {
+                      password,
+                    });
+                    const credential = await promptPasskey("create", options);
+                    await api("passkey-save", { id, credential });
+                  } else
+                    await api("passkey-remove", {
+                      id: passkeyAction,
+                      password,
+                    });
+                  setPasskeyAction(null);
+                  await loadPasskeys();
+                });
+              }}
+            >
+              <label>
+                Mật khẩu hiện tại
+                <input
+                  type="password"
+                  name="password"
+                  required
+                  autoComplete="current-password"
+                />
+              </label>
+              <button type="submit" className="btn primary" disabled={busy}>
+                {passkeyAction === "add" ? "Tiếp tục" : "Xóa passkey"}
+              </button>
+              <button
+                type="button"
+                className="text-btn"
+                disabled={busy}
+                onClick={() => setPasskeyAction(null)}
+              >
+                Hủy
+              </button>
+            </form>
+          )}
+        </div>
+      )}
+      {!open && error && (
+        <p role="alert" className="alert">
+          {error}
+        </p>
+      )}
       <p className="form-help">
         Còn {remaining ?? "…"} mã khôi phục chưa sử dụng. Đổi mật khẩu sẽ kết
         thúc mọi phiên đăng nhập.

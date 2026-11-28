@@ -242,6 +242,38 @@ resource "aws_apigatewayv2_stage" "app" {
   auto_deploy = true
 }
 
+resource "aws_apigatewayv2_domain_name" "app" {
+  count       = local.api_custom_domain ? 1 : 0
+  domain_name = var.domain_name
+  domain_name_configuration {
+    certificate_arn = var.api_gateway_certificate_arn
+    endpoint_type   = "REGIONAL"
+    security_policy = "TLS_1_2"
+  }
+}
+
+resource "aws_apigatewayv2_api_mapping" "app" {
+  count       = local.api_custom_domain ? 1 : 0
+  api_id      = aws_apigatewayv2_api.app[0].id
+  domain_name = aws_apigatewayv2_domain_name.app[0].id
+  stage       = aws_apigatewayv2_stage.app[0].id
+}
+
+resource "aws_route53_record" "api" {
+  count   = local.api_custom_domain && var.zone_id != "" ? 1 : 0
+  zone_id = var.zone_id
+  name    = var.domain_name
+  type    = "A"
+  alias {
+    name                   = aws_apigatewayv2_domain_name.app[0].domain_name_configuration[0].target_domain_name
+    zone_id                = aws_apigatewayv2_domain_name.app[0].domain_name_configuration[0].hosted_zone_id
+    evaluate_target_health = false
+  }
+}
+
+output "api_gateway_dns_target" {
+  value = local.api_custom_domain ? aws_apigatewayv2_domain_name.app[0].domain_name_configuration[0].target_domain_name : null
+}
 output "cloudfront_domain" { value = local.use_cloudfront ? aws_cloudfront_distribution.app[0].domain_name : null }
 output "cloudfront_url" { value = local.effective_origin }
 output "app_url" { value = local.effective_origin }

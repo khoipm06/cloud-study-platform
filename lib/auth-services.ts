@@ -67,7 +67,7 @@ export async function hashPassword(password: string) {
     key = await derive(password, salt);
   return `scrypt:32768:8:3:${salt}:${key.toString("hex")}`;
 }
-async function verifyPassword(password: string, stored: string) {
+export async function verifyPassword(password: string, stored: string) {
   const parts = stored.split(":");
   if (parts.length !== 6 || parts.slice(0, 4).join(":") !== "scrypt:32768:8:3")
     return false;
@@ -114,7 +114,7 @@ export function hasPasswordSession(req: Request) {
     .split(";")
     .some((v) => v.trim().startsWith(COOKIE + "="));
 }
-function sessionToken(req: Request) {
+export function sessionToken(req: Request) {
   return (
     (req.headers.get("cookie") || "")
       .split(";")
@@ -123,7 +123,7 @@ function sessionToken(req: Request) {
       ?.slice(COOKIE.length + 1) || ""
   );
 }
-async function throttle(
+export async function throttle(
   s: any,
   req: Request,
   kind: string,
@@ -144,7 +144,7 @@ async function throttle(
   );
   if (!r.meta.changes) s.fail(429, "Quá nhiều yêu cầu. Vui lòng thử lại sau.");
 }
-async function createSession(s: any, a: any) {
+export async function createSession(s: any, a: any) {
   const token = randomHex(),
     hash = await digest(token);
   await s.run(
@@ -175,6 +175,7 @@ export async function authPublic(s: any, req: Request, path: string[]) {
   if (req.method === "GET" && path[0] === "auth-config")
     return s.json({
       registration: true,
+      passkeys: s.env.PASSKEYS?.enabled() ?? false,
       verification_mode: "ADMIN_APPROVAL",
       recovery_mode: emailConfiguration(s.env)
         ? "EMAIL_AND_RECOVERY_CODES"
@@ -324,7 +325,7 @@ export async function authPublic(s: any, req: Request, path: string[]) {
     )
       s.fail(
         409,
-        "Email đã gắn với tài khoản hiện có. Hãy đăng nhập ChatGPT rồi thêm mật khẩu trong hồ sơ.",
+        "Email đã gắn với tài khoản hiện có. Hãy liên hệ quản trị viên để khôi phục quyền truy cập.",
       );
     if (await s.one("SELECT 1 FROM auth_accounts WHERE email=?", address))
       s.fail(
@@ -468,7 +469,7 @@ export async function authRead(s: any, path: string[], u: any) {
   }
   if (path[0] === "account-security")
     return s.json({
-      provider: u.auth_provider || "CHATGPT",
+      provider: u.auth_provider || "PASSWORD",
       password_enabled: !!(await s.one(
         "SELECT 1 FROM auth_accounts WHERE user_id=?",
         u.id,
@@ -488,57 +489,6 @@ export async function authRead(s: any, path: string[], u: any) {
   return null;
 }
 export async function authWrite(s: any, path: string[], u: any, b: any) {
-  if (path[0] === "password-enable") {
-    if (u.auth_provider !== "CHATGPT")
-      s.fail(
-        403,
-        "Chỉ chủ tài khoản đang đăng nhập bằng ChatGPT được thêm mật khẩu.",
-      );
-    const pass = password(s, b.password),
-      address = email(s, u.email);
-    if (
-      await s.one(
-        "SELECT 1 FROM auth_accounts WHERE user_id=? OR email=?",
-        u.id,
-        address,
-      )
-    )
-      s.fail(409, "Tài khoản hoặc email đã có mật khẩu riêng.");
-    const hash = await hashPassword(pass),
-      codes = Array.from({ length: 5 }, () =>
-        randomHex(16)
-          .match(/.{1,8}/g)!
-          .join("-"),
-      ),
-      hashes = await Promise.all(codes.map((c) => digest(c.replace(/-/g, ""))));
-    await s
-      .db()
-      .batch([
-        s.statement(
-          "INSERT INTO auth_accounts(user_id,email,password_hash,status,approved_by,approved_at,created_at) VALUES(?,?,?,'ACTIVE',?,?,?)",
-          u.id,
-          address,
-          hash,
-          u.id,
-          s.now(),
-          s.now(),
-        ),
-        ...hashes.map((h) =>
-          s.statement(
-            "INSERT INTO auth_recovery_codes(user_id,code_hash) VALUES(?,?)",
-            u.id,
-            h,
-          ),
-        ),
-      ]);
-    await s.log(
-      u,
-      "Chủ tài khoản thêm mật khẩu riêng",
-      u.id,
-      "Xác thực bằng phiên ChatGPT hiện có",
-    );
-    return s.json({ ok: true, recovery_codes: codes });
-  }
   if (path[0] === "auth-approve") {
     if (u.role !== "ADMIN") s.fail(403, "Chỉ quản trị viên có quyền.");
     const a = await s.one(
@@ -572,7 +522,7 @@ export async function authWrite(s: any, path: string[], u: any, b: any) {
   }
   if (path[0] === "password-change") {
     const a = await s.one("SELECT * FROM auth_accounts WHERE user_id=?", u.id);
-    if (!a) s.fail(422, "Tài khoản này dùng đăng nhập ChatGPT.");
+    if (!a) s.fail(422, "Tài khoản này chưa có mật khẩu.");
     if (
       typeof b.current_password !== "string" ||
       !(await verifyPassword(b.current_password, a.password_hash))

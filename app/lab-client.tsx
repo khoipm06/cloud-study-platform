@@ -16,7 +16,7 @@ import { Dialog } from "./dialog";
 import { LabHint } from "./lab-hint-client";
 const labels: any = {
   DRAFT: "Bản nháp",
-  PUBLISHED: "Đang mở",
+  PUBLISHED: "Đã xuất bản",
   ARCHIVED: "Lưu trữ",
   SUBMITTING: "Đang gửi",
   RUNNING: "Đang chạy",
@@ -93,6 +93,7 @@ export function LabWorkspace({ course }: { course: any }) {
     setResult(null);
     requestId.current = "";
   };
+  if (!course.can_manage && !error && !data?.labs.length) return null;
   return (
     <section className="panel section lab-workspace">
       <div className="panel-heading">
@@ -451,7 +452,7 @@ export function LabWorkspace({ course }: { course: any }) {
             )}
           </div>
           {!course.enrolled && (
-            <p className="form-help">Ghi danh khóa để chạy lab.</p>
+            <p className="form-help">Tham gia khóa học để chạy bài lab.</p>
           )}
           {!data?.configured && (
             <p className="learning-notice">

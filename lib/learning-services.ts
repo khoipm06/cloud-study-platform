@@ -29,7 +29,7 @@ async function enrolled(s: any, u: any, id: string) {
       id,
     ))
   )
-    s.fail(403, "Chọn một khóa đang hiển thị mà bạn đã ghi danh.");
+    s.fail(403, "Chọn khóa học đang hiển thị mà bạn đã tham gia.");
   return c;
 }
 async function ownGoal(s: any, u: any, id: string) {
@@ -63,7 +63,7 @@ async function groupMember(s: any, u: any, id: string) {
       id,
     ))
   )
-    s.fail(403, "Chỉ người đã ghi danh và chủ khóa được vào nhóm.");
+    s.fail(403, "Chỉ người đã tham gia khóa học và chủ khóa mới được vào nhóm.");
   return c;
 }
 async function postContext(s: any, u: any, id: string, includeHidden = false) {

@@ -1,4 +1,6 @@
 import { postgresDatabase } from "../lib/aws/postgres";
+import { publishStarterCurriculum } from "../lib/aws/publish-curriculum";
+import { starterCurriculum } from "../lib/starter-curriculum";
 import { hashPassword } from "../lib/auth-services";
 
 if (process.env.SEED_DEMO !== "true")
@@ -36,58 +38,14 @@ try {
     )
     .bind(now)
     .run();
-  for (const [index, title] of [
-    "Cloud foundations",
-    "Python foundations",
-    "Web foundations",
-  ].entries()) {
-    const id = "aws-demo-" + index,
-      lesson = id + "-lesson";
-    const question = {
-      id: id + "-q1",
-      prompt: "Which practice helps you learn?",
-      options: [
-        "Practice and review",
-        "Skip every example",
-        "Hide all feedback",
-        "Avoid reading",
-      ],
-      correct: 0,
-      explanation: "Practice and review help learning.",
-      lesson_id: lesson,
-    };
-    await db.batch([
-      db
-        .prepare(
-          "INSERT OR IGNORE INTO courses(id,owner_id,title,description,category,level,color,status,quiz,created_at) VALUES(?,?,?,?,?,?,?,'PUBLISHED',?,?)",
-        )
-        .bind(
-          id,
-          "demo-instructor",
-          title,
-          "A small sample course for deployment checks.",
-          "Technology",
-          "Beginner",
-          "mint",
-          JSON.stringify([question]),
-          now,
-        ),
-      db
-        .prepare(
-          "INSERT OR IGNORE INTO lessons(id,course_id,title,content,position,minutes) VALUES(?,?,?,?,1,10)",
-        )
-        .bind(
-          lesson,
-          id,
-          "First steps",
-          "Learn by reading examples, practicing, and reviewing your answers.",
-        ),
-      db
-        .prepare(
-          "INSERT OR IGNORE INTO enrollments(user_id,course_id,created_at) VALUES(?,?,?)",
-        )
-        .bind("demo-learner", id, now),
-    ]);
+  await publishStarterCurriculum(db);
+  for (const { id } of starterCurriculum) {
+    await db
+      .prepare(
+        "INSERT OR IGNORE INTO enrollments(user_id,course_id,created_at) SELECT 'demo-learner',id,? FROM courses WHERE id=?",
+      )
+      .bind(now, id)
+      .run();
   }
   console.log(
     "Demo seed complete. Existing accounts and passwords were preserved.",

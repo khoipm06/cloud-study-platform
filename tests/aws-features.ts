@@ -231,8 +231,7 @@ export async function runAwsFeatureChecks(database: PostgresDatabase) {
       answer: "Variables store values.",
       citations: [
         {
-          lesson_id: "aws-test-lesson",
-          lesson_title: "Variables",
+          source_id: 1,
           quote: "Variables store values in memory.",
         },
       ],
@@ -294,8 +293,7 @@ export async function runAwsFeatureChecks(database: PostgresDatabase) {
       answer: "Unsupported answer",
       citations: [
         {
-          lesson_id: "aws-other-lesson",
-          lesson_title: "Private data",
+          source_id: 999,
           quote: "Never reveal the other course secret.",
         },
       ],
@@ -314,7 +312,7 @@ export async function runAwsFeatureChecks(database: PostgresDatabase) {
       ],
       AbortSignal.timeout(10000),
     );
-    assert.equal(denied?.citations.length, 0);
+    assert.equal(denied, null);
     assert.ok(payload.sources.length <= 4);
     console.log(
       "PASS semantic retrieval and citations remain scoped to the enrolled course",

@@ -29,6 +29,20 @@
       "when": 1795219203000,
       "tag": "0003_coach",
       "breakpoints": false
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795905991718,
+      "tag": "0004_tutor_documents",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795906346914,
+      "tag": "0005_passkeys",
+      "breakpoints": true
     }
   ]
 }

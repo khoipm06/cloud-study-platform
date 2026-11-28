@@ -4,14 +4,14 @@ Dùng tài khoản học viên, giảng viên chủ khóa, mentor và quản tr�
 
 | Vai trò                       | Thao tác                                                 | Kết quả cần đạt                                                                                         |
 | ----------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| Người đăng ký                 | Tạo tài khoản riêng, lưu mã dự phòng                     | Mặc định PENDING/LEARNER; không tự lấy quyền admin hoặc dùng lại dữ liệu ChatGPT cùng email             |
+| Người đăng ký                 | Tạo tài khoản riêng, lưu mã dự phòng                     | Mặc định PENDING/LEARNER; không tự cấp quyền quản trị hoặc lấy quyền truy cập tài khoản hiện có             |
 | Quản trị                      | Duyệt tài khoản riêng có lý do                           | Người được duyệt đăng nhập được; không gắn nhãn email đã xác minh                                       |
 | Tài khoản riêng               | Đổi mật khẩu/khôi phục bằng mã/đăng xuất                 | Cookie HttpOnly, mã một lần, mọi phiên cũ bị hủy; mật khẩu thuần không nằm trong DB                     |
 | Khách                         | Mở thư viện, lọc/tìm, xem khóa và mentor                 | Thấy thông tin công khai, không đọc được bài đầy đủ, key quiz hoặc lịch hẹn riêng                       |
-| Học viên                      | Ghi danh, đọc/video, lưu ghi chú và hoàn thành bài       | Tiến độ và ghi chú còn sau tải lại; bài tự chọn không tính vào điều kiện hoàn tất                       |
+| Học viên                      | Tham gia khóa học, đọc bài và lưu tiến độ       | Tiến độ và ghi chú còn sau tải lại; bài tự chọn không tính vào điều kiện hoàn tất                       |
 | Học viên                      | Làm quiz, bỏ chọn, tải lại, nộp còn câu trống            | Đáp án giữ nguyên, có xác nhận nộp, điểm và lời giải đúng snapshot                                      |
 | Giảng viên                    | Tạo hai quiz theo chủ đề, mở làm bài và sửa một đề       | Hai quiz độc lập; lượt đang làm và kết quả cũ giữ đề cũ                                                 |
-| Học viên                      | Tra cứu từ khóa không dấu trong khóa đã ghi danh         | Trích đoạn có nguồn mở đúng bài; từ không có trong bài trả kết quả rỗng                                 |
+| Học viên                      | Tra cứu từ khóa không dấu trong khóa đã tham gia         | Trích đoạn có nguồn mở đúng bài; từ không có trong bài trả kết quả rỗng                                 |
 | Học viên                      | Tạo mục tiêu và phiên học theo múi giờ                   | Lịch lưu qua tải lại, chặn trùng; tùy chọn nhắc và đã đọc có hiệu lực                                   |
 | Thành viên nhóm               | Tạo/sửa/gỡ bài và bình luận, báo cáo                     | Chỉ sửa nội dung của mình, hạn chế tần suất, giữ dấu kiểm duyệt                                         |
 | Quản trị                      | Tìm tài khoản, cấp giảng viên/mentor và khóa/mở có lý do | Kiểm tra quyền ở máy chủ, từ chối phiên bản cũ, có audit; không tùy ý cấp ADMIN                         |
@@ -33,7 +33,7 @@ Dùng tài khoản học viên, giảng viên chủ khóa, mentor và quản tr�
 
 Kiểm thử tự động: `pnpm test`, `pnpm typecheck`, `pnpm build`. Migration phải kiểm tra trên database 1.0/1.2 đã có dữ liệu, không chỉ database rỗng. Kiểm thử backup/restore không tác động production.
 
-Điều kiện ngoài mã nguồn: xác thực ChatGPT của hosting, secret backup, dịch vụ chạy mã, kết nối MCP/lịch cloud. AI sinh câu trả lời chưa kết nối mô hình; email có adapter gateway nhưng chưa kết nối dịch vụ gửi thật; Web Push đã cấu hình nhưng cần thử thiết bị thật. Tài khoản riêng hoạt động theo duyệt thủ công, không gửi email xác minh. Runner và scanner cần cấu hình thật trước nghiệm thu ngoài fixture. Thanh toán đã chuyển sang mô phỏng nội bộ. Lịch cloud hàng giờ hiện đang tắt khi kiểm tra bản 1.6; cần bật lại theo quyết định của người vận hành trước khi nghiệm thu chạy theo lịch; nhắc nền có thể trễ gần một giờ.
+Kiểm tra mỗi tích hợp bằng cấu hình của môi trường nghiệm thu. Với AI, hỏi một câu có đáp án trong bài rồi đối chiếu trích dẫn. Với email, Web Push, quét tệp và chạy mã, dùng thiết bị hoặc dịch vụ thật tương ứng. Kiểm tra backup, lịch chạy worker và thông báo lỗi trên hạ tầng sẽ phát hành.
 
 ## Nhắc học và lịch 1.5
 
@@ -76,7 +76,7 @@ Kiểm thử tự động: `pnpm test`, `pnpm typecheck`, `pnpm build`. Migratio
 | Admin     | Duyệt lần gửi tiếp theo                                  | Khóa có mặt trong thư viện                             |
 | Người mua | Mở ví rồi mua khóa có giá                                | Giá trừ khỏi ví, khóa xuất hiện trong Khóa học của tôi |
 | Người tạo | Mở ví và nhật ký sau lượt mua                            | Giao dịch vào bằng đúng giá của khóa                   |
-| Người học | Ghi danh khóa miễn phí                                   | Quyền học được mở và số dư bằng trước khi ghi danh     |
+| Người học | Tham gia khóa miễn phí                                   | Quyền học được mở và số dư bằng trước khi tham gia     |
 | Admin     | Cấp VND kèm lý do                                        | Ví người nhận và nhật ký quản trị ghi nhận khoản cấp   |
 
 Dùng các tài khoản riêng cho người tạo và người mua. Kiểm tra lại số dư sau khi mở khóa trả phí đã mua và sau khi bấm xác nhận mua ở hai tab.

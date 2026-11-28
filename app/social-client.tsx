@@ -81,12 +81,12 @@ export function AttachmentBox({
             <small>
               {Math.ceil(f.size / 1024)} KiB ·{" "}
               {f.status === "PENDING"
-                ? "Đang cách ly, chờ kiểm tra"
+                ? "Đang chờ kiểm tra tệp"
                 : f.status === "REJECTED"
                   ? "Đã từ chối"
                   : f.scan_result === "MANUAL_APPROVED"
                     ? "Đã duyệt thủ công"
-                    : "Đã kiểm tra bằng scanner"}
+                    : "Đã quét tệp"}
             </small>
           </div>
           {f.status === "READY" && (
@@ -450,7 +450,7 @@ export function MessagesPage({
               value={courseId}
               onChange={(e) => setCourseId(e.target.value)}
             >
-              <option value="">Chọn khóa đã ghi danh</option>
+              <option value="">Chọn khóa học bạn tham gia</option>
               {courses
                 .filter(
                   (c) => !c.hidden && (c.enrolled || c.owner_id === user.id),

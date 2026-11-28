@@ -20,6 +20,7 @@ function tutorMode(s: any) {
     : tutorAiConfigured(s.env);
   return {
     ai_configured,
+    documents_enabled: !!s.env.TUTOR_DOCUMENTS,
     mode: ai_configured
       ? s.env.AI
         ? "RAG"
@@ -48,17 +49,26 @@ async function threadView(s: any, thread: any) {
       await s.all("SELECT id FROM lessons WHERE course_id=?", thread.course_id)
     ).map((x: any) => x.id),
   );
+  const documents = (await s.env.TUTOR_DOCUMENTS?.list(s, thread)) ?? [];
+  const validDocuments = new Set(
+    documents.map((document: { id: string }) => document.id),
+  );
   return {
     thread,
+    documents,
     ...tutorMode(s),
     messages: rows.map((m: any) => ({
       ...m,
       citations: JSON.parse(m.citations)
+        .filter((citation: any) =>
+          citation.document_id
+            ? validDocuments.has(citation.document_id)
+            : validLessons.has(citation.lesson_id),
+        )
         .map((citation: any, index: number) => ({
           ...citation,
           source_number: index + 1,
-        }))
-        .filter((citation: any) => validLessons.has(citation.lesson_id)),
+        })),
     })),
     total: (
       await s.one(
@@ -85,6 +95,18 @@ export async function tutorRead(s: any, req: Request, path: string[], u: any) {
     return s.json(await threadView(s, await ownThread(s, u, path[1])));
   return null;
 }
+export async function tutorUpload(s: any, req: Request, u: any) {
+  if (!s.env.TUTOR_DOCUMENTS) return s.fail(404, "Tải tài liệu chưa khả dụng.");
+  if (Number(req.headers.get("content-length") || 0) > 2200000)
+    return s.fail(413, "Tài liệu tối đa 2 MB.");
+  const form = await req
+    .formData()
+    .catch(() => s.fail(400, "Không đọc được tệp tải lên."));
+  const thread = await ownThread(s, u, form.get("thread_id"));
+  await s.env.TUTOR_DOCUMENTS.upload(s, thread, u, form);
+  return s.json(await threadView(s, thread), 201);
+}
+
 export async function tutorWrite(s: any, path: string[], u: any, b: any) {
   if (path[0] === "tutor-create") {
     const c = await s.course(s.str(b.course_id));
@@ -110,8 +132,19 @@ export async function tutorWrite(s: any, path: string[], u: any, b: any) {
       );
     return s.json(await threadView(s, await ownThread(s, u, id)), 201);
   }
-  if (!["tutor-message", "tutor-delete"].includes(path[0])) return null;
+  if (
+    !["tutor-message", "tutor-delete", "tutor-document-delete"].includes(
+      path[0],
+    )
+  )
+    return null;
+  if (path[0] === "tutor-document-delete" && !s.env.TUTOR_DOCUMENTS)
+    return null;
   const thread = await ownThread(s, u, b.thread_id, path[0] !== "tutor-delete");
+  if (path[0] === "tutor-document-delete") {
+    await s.env.TUTOR_DOCUMENTS.remove(s, thread, u, s.str(b.document_id));
+    return s.json(await threadView(s, await ownThread(s, u, thread.id)));
+  }
   if (path[0] === "tutor-delete") {
     s.checkVersion(thread, b);
     const r = await s.run(
@@ -158,36 +191,59 @@ export async function tutorWrite(s: any, path: string[], u: any, b: any) {
       const topic = recent.find((turn) => !followUp(turn.question));
       if (topic) query = topic.question;
     }
-    const found = await searchCourseMaterials(s, u, thread.course_id, query);
-    let citations = found.results.slice(0, 4);
-    const extractedAnswer = citations.length
-      ? "Mình tìm thấy các trích đoạn sau trong bài đọc của khóa học. Bạn có thể mở nguồn để đọc đầy đủ."
-      : "Chưa tìm thấy trích đoạn phù hợp trong bài đọc của khóa này. Hãy thử tên khái niệm hoặc từ khóa cụ thể hơn.";
-    const rag = await s.env.AI?.tutor(
-      s,
-      u,
-      thread,
-      question,
-      found.results,
-      AbortSignal.timeout(30000),
-    );
-    const generated = s.env.AI
-      ? rag?.answer
-      : await generateTutorAnswer(
+    const greeting =
+      /^(xin chao|chao( ban| anh| chi| em| tutor)?|hi|hello|hey)[\s!.?,]*$/.test(
+        normalize(question),
+      );
+    const sources = greeting
+      ? []
+      : await s.env.TUTOR_DOCUMENTS?.sources(s, thread, u);
+    const found = greeting
+      ? { results: [] }
+      : await searchCourseMaterials(
           s,
-          u.id,
+          u,
+          thread.course_id,
+          query,
+          sources ?? [],
+        );
+    let citations = found.results.slice(0, 4);
+    const rag = greeting
+      ? null
+      : await s.env.AI?.tutor(
+          s,
+          u,
           thread,
           question,
-          query === question ? "" : query.slice(0, 450),
-          citations,
+          found.results,
+          AbortSignal.timeout(26000),
+          query,
         );
+    const generated = greeting
+      ? "Chào bạn! Bạn muốn tìm hiểu phần nào trong khóa học?"
+      : s.env.AI
+        ? rag?.answer
+        : await generateTutorAnswer(
+            s,
+            u.id,
+            thread,
+            question,
+            query === question ? "" : query.slice(0, 450),
+            citations,
+          );
     if (rag) citations = rag.citations;
-    const answer = generated ?? extractedAnswer;
-    const mode = generated
-      ? s.env.AI
+    const answer =
+      generated ??
+      (citations.length
+        ? "Các đoạn dưới đây liên quan đến câu hỏi của bạn. Bạn có thể mở nguồn để đọc thêm."
+        : "Mình chưa tìm thấy phần liên quan. Bạn thử hỏi cụ thể hơn hoặc tải tài liệu vào cuộc trò chuyện nhé.");
+    const mode = greeting
+      ? "CONVERSATION"
+      : rag
         ? "RAG"
-        : "WORKERS_AI"
-      : "EXTRACTIVE_SEARCH";
+        : generated
+          ? "WORKERS_AI"
+          : "EXTRACTIVE_SEARCH";
     const id = s.uid(),
       timestamp = s.now();
     const r = await s.db().batch([

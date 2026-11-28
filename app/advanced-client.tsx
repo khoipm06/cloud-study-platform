@@ -69,7 +69,7 @@ const status: any = {
   OPEN: "Còn trống",
   CLOSED: "Đã đóng",
   DRAFT: "Bản nháp",
-  PUBLISHED: "Đang mở",
+  PUBLISHED: "Đã xuất bản",
   ARCHIVED: "Đã lưu trữ",
 };
 const zones = [
@@ -343,6 +343,7 @@ export function CourseQuizzes({
   useEffect(() => {
     load().catch((e) => setError(e.message));
   }, [course.id, course.version]);
+  if (!course.can_manage && !error && !data?.quizzes.length) return null;
   return (
     <section className="panel section named-quizzes">
       <div className="panel-heading">
@@ -456,7 +457,7 @@ export function CourseQuizzes({
         )}
         {!course.enrolled && !data?.can_preview && (
           <p className="form-help">
-            Ghi danh khóa học để làm các bài luyện tập này.
+            Tham gia khóa học để làm các bài luyện tập này.
           </p>
         )}
       </div>
@@ -1446,7 +1447,7 @@ export function OperationsPanel({
               : "Chưa kết nối dịch vụ chạy mã"}
           </p>
           <p>
-            Scanner:{" "}
+            Quét tệp:{" "}
             {data?.scanner_configured
               ? "Đã cấu hình"
               : "Tệp cộng đồng chờ duyệt thủ công"}

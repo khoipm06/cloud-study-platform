@@ -199,7 +199,7 @@ export async function featureRead(
         [
           "Họ tên",
           "Email",
-          "Ngày ghi danh",
+          "Ngày tham gia khóa học",
           "Bài bắt buộc hoàn thành",
           "Tổng bài bắt buộc",
           "Điểm gần nhất",

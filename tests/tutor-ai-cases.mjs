@@ -148,6 +148,25 @@ export async function runTutorAiChecks({ request, ok, database, owner, env }) {
       [],
     );
 
+    const greetingThread = ok(
+      "start a conversation for greetings",
+      await request(learner, "tutor-create", { course_id: courseId }),
+      201,
+    ).thread;
+    const greeting = ok(
+      "a greeting works without looking up sources",
+      await request(learner, "tutor-message", {
+        thread_id: greetingThread.id,
+        question: "Xin chào",
+        version: greetingThread.version,
+        request_id: crypto.randomUUID(),
+      }),
+      201,
+    );
+    assert.equal(greeting.messages[0].mode, "CONVERSATION");
+    assert.deepEqual(greeting.messages[0].citations, []);
+    assert.equal(calls.length, beforeUnknown);
+
     const insert = database.prepare(
       "INSERT INTO tutor_ai_calls VALUES(?,?,?,?,?)",
     );

@@ -696,6 +696,7 @@ export async function searchCourseMaterials(
   u: any,
   courseId: any,
   query: any,
+  documents?: { id: string; name: string; content: string }[],
 ) {
   const { all, fail } = s;
   const c = await s.course(s.str(courseId));
@@ -730,30 +731,39 @@ export async function searchCourseMaterials(
   const terms = Array.from(new Set(normalize(q).match(/[a-z0-9]{2,}/g) || []))
     .filter((t) => !stop.has(t))
     .slice(0, 15);
-  if (!terms.length) fail(422, "Hãy nhập ít nhất một từ khóa cụ thể.");
+  if (!terms.length && !documents)
+    fail(422, "Hãy nhập ít nhất một từ khóa cụ thể.");
   const lessons = await all(
     "SELECT id,title,substr(content,1,30000) content,length(content) full_length FROM lessons WHERE course_id=? ORDER BY position LIMIT 100",
     c.id,
   );
   const results: any[] = [];
-  for (const l of lessons) {
+  for (const l of [
+    ...lessons,
+    ...(documents ?? []).map((d) => ({
+      ...d,
+      title: d.name,
+      document_id: d.id,
+    })),
+  ]) {
     const title = normalize(l.title);
     const paragraphs = String(l.content).split(/\n\s*\n/);
     for (let i = 0; i < paragraphs.length; i++) {
       const part = paragraphs[i],
         text = normalize(part);
       const hits = terms.filter((t) => text.includes(t));
-      if (!hits.length) continue;
-      const score =
-        hits.length * 3 + terms.filter((t) => title.includes(t)).length * 4;
-      const hitAt = Math.max(0, text.indexOf(hits[0]) - 100);
+      const titleHits = terms.filter((t) => title.includes(t));
+      if (!hits.length && !titleHits.length) continue;
+      const score = hits.length * 3 + titleHits.length * 4;
+      const hitAt = hits.length ? Math.max(0, text.indexOf(hits[0]) - 100) : 0;
       const start = part.lastIndexOf(" ", hitAt) + 1;
       const excerpt =
         (start ? "…" : "") +
         part.slice(start, start + 700) +
         (part.length > start + 700 ? "…" : "");
       results.push({
-        lesson_id: l.id,
+        lesson_id: l.document_id ? null : l.id,
+        ...(l.document_id ? { document_id: l.document_id } : {}),
         lesson_title: l.title,
         course_id: c.id,
         excerpt,

@@ -3,12 +3,20 @@ import {
   pgTable,
   text,
   integer,
+  bigint,
   index,
   primaryKey,
   customType,
   check,
 } from "drizzle-orm/pg-core";
-import { members, courses, lessons, materials, studySessions } from "./schema";
+import {
+  members,
+  courses,
+  lessons,
+  materials,
+  studySessions,
+  tutorThreads,
+} from "./schema";
 const vector = customType<{ data: number[]; driverData: string }>({
   dataType: () => "vector(1024)",
   toDriver: (value) => JSON.stringify(value),
@@ -115,3 +123,46 @@ export const remedialRequests = pgTable("remedial_requests", {
     onDelete: "cascade",
   }),
 });
+
+export const tutorDocuments = pgTable(
+  "tutor_documents",
+  {
+    id: text("id").primaryKey(),
+    threadId: text("thread_id")
+      .notNull()
+      .references(() => tutorThreads.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    content: text("content").notNull(),
+    createdAt: text("created_at").notNull(),
+  },
+  (table) => [index("tutor_documents_thread").on(table.threadId)],
+);
+
+export const passkeys = pgTable(
+  "passkeys",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => members.id, { onDelete: "cascade" }),
+    rpId: text("rp_id").notNull(),
+    publicKey: text("public_key").notNull(),
+    counter: bigint("counter", { mode: "number" }).notNull(),
+    transports: text("transports").notNull(),
+    createdAt: text("created_at").notNull(),
+    lastUsedAt: text("last_used_at"),
+  },
+  (table) => [index("passkeys_account").on(table.userId, table.rpId)],
+);
+
+export const passkeyChallenges = pgTable(
+  "passkey_challenges",
+  {
+    id: text("id").primaryKey(),
+    action: text("action").notNull(),
+    challenge: text("challenge").notNull(),
+    sessionHash: text("session_hash").notNull(),
+    expiresAt: text("expires_at").notNull(),
+  },
+  (table) => [index("passkey_challenges_expiry").on(table.expiresAt)],
+);

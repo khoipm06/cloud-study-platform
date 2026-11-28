@@ -176,10 +176,10 @@ async function enrollFree(s: any, u: any, courseId: string) {
     return s.json({ ok: true });
   const current = await s.course(courseId);
   if (current.status !== "PUBLISHED" || current.hidden)
-    s.fail(403, "Khóa học chưa mở ghi danh.");
+    s.fail(403, "Khóa học chưa mở cho người học tham gia.");
   if (current.price_vnd > 0)
     s.fail(402, "Khóa học này cần mua bằng số dư Ví VND.");
-  return s.fail(409, "Chưa thể ghi danh. Hãy tải lại khóa học.");
+  return s.fail(409, "Chưa thể tham gia khóa học. Hãy tải lại trang rồi thử lại.");
 }
 
 async function buyCourse(s: any, u: any, b: any) {
@@ -198,7 +198,7 @@ async function buyCourse(s: any, u: any, b: any) {
     s.fail(403, "Khóa học chưa mở bán.");
   if (c.owner_id === u.id)
     s.fail(422, "Bạn đã có quyền mở nội dung khóa học của mình.");
-  if (c.price_vnd <= 0) s.fail(422, "Khóa học này có thể ghi danh miễn phí.");
+  if (c.price_vnd <= 0) s.fail(422, "Bạn có thể tham gia khóa học này miễn phí.");
   s.checkVersion(c, b);
 
   const id = s.uid(),

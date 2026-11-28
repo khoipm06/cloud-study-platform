@@ -438,7 +438,7 @@ export function StudyPlanner({ user }: { user: any }) {
         {!data.courses.length && (
           <div className="learning-notice">
             <BookOpen size={18} />
-            <p>Ghi danh một khóa học để bắt đầu tạo mục tiêu.</p>
+            <p>Tham gia một khóa học để bắt đầu tạo mục tiêu.</p>
             <button className="text-btn" onClick={() => go("explore")}>
               Khám phá khóa học <ArrowUpRight size={15} />
             </button>
@@ -1216,7 +1216,7 @@ export function CommunityWorkspace({
     return (
       <LoginPrompt
         title="Học cùng nhau, tiến xa hơn"
-        description="Tham gia nhóm thảo luận của khóa đã ghi danh để đặt câu hỏi và chia sẻ điều bạn vừa học."
+        description="Tham gia nhóm thảo luận của khóa học để đặt câu hỏi và chia sẻ điều bạn vừa học."
       />
     );
   return (
@@ -1274,7 +1274,7 @@ export function CommunityWorkspace({
               <Users size={32} />
               <h3>Nhóm học bắt đầu từ một khóa học</h3>
               <p>
-                Ghi danh để đặt câu hỏi, trao đổi và giúp nhau hiểu bài hơn.
+                Tham gia khóa học để đặt câu hỏi, trao đổi và giúp nhau hiểu bài hơn.
               </p>
               <button className="btn primary" onClick={() => go("explore")}>
                 Khám phá khóa học

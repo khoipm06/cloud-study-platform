@@ -3522,9 +3522,9 @@ td .block {
 .tutor-answer blockquote {
   margin: 12px 0;
   padding: 10px 15px;
-  border-left: 3px solid #a3c8af;
+  border: 1px solid #dce9e0;
   background: #f5f8f5;
-  border-radius: 0 8px 8px 0;
+  border-radius: 8px;
 }
 .tutor-answer blockquote .text-btn {
   text-align: left;
@@ -3543,6 +3543,47 @@ td .block {
   min-width: 0;
   resize: vertical;
   margin: 0;
+  font-size: 16px;
+  padding: 10px 12px;
+  border: 1px solid #98b0a2;
+  border-radius: 8px;
+}
+.tutor-compose textarea:focus-visible {
+  border-color: #3e8067;
+  outline: 2px solid #3e8067;
+  outline-offset: -2px;
+}
+.tutor-documents {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-block: 8px 12px;
+}
+.tutor-file {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  cursor: pointer;
+}
+.tutor-file input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.tutor-file:focus-within {
+  outline: 2px solid #3e8067;
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+.tutor-documents button {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 .tutor-footer {
   display: flex;

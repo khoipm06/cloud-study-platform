@@ -25,7 +25,7 @@ async function parent(
   write = false,
 ) {
   if (!!postId === !!messageId)
-    s.fail(422, "Chọn đúng một bài viết hoặc tin nhắn.");
+    s.fail(422, "Hãy đính kèm tệp vào một bài viết hoặc một tin nhắn.");
   if (postId) {
     const p = await s.one(
       "SELECT * FROM discussion_posts WHERE id=?",
@@ -333,7 +333,7 @@ export async function socialWrite(s: any, path: string[], u: any, b: any) {
     if (!r[0].meta.changes)
       s.fail(
         429,
-        "Chưa thể gửi: hội thoại bị chặn, nhận tin đã tắt hoặc vượt 5 tin/phút.",
+        "Không thể gửi tin nhắn. Cuộc trò chuyện có thể đang bị chặn, người nhận đã tắt nhận tin hoặc bạn đã gửi quá 5 tin trong một phút.",
       );
     return s.json({ id }, 201);
   }

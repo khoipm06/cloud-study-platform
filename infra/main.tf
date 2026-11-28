@@ -33,6 +33,15 @@ variable "edge_mode" {
   }
 }
 variable "image_tag" { default = "bootstrap" }
+variable "passkeys_enabled" {
+  type    = bool
+  default = false
+}
+variable "api_gateway_certificate_arn" {
+  type        = string
+  default     = ""
+  description = "Validated ACM certificate in the API Gateway region."
+}
 variable "github_repository" { type = string }
 variable "bedrock_model_arns" {
   type    = list(string)
@@ -68,7 +77,8 @@ locals {
   azs               = slice(data.aws_availability_zones.available.names, 0, 2)
   use_cloudfront    = var.edge_mode == "cloudfront"
   has_custom_domain = local.use_cloudfront && var.domain_name != "" && var.zone_id != ""
-  effective_origin  = local.use_cloudfront ? (local.has_custom_domain ? "https://${var.domain_name}" : "https://${aws_cloudfront_distribution.app[0].domain_name}") : aws_apigatewayv2_api.app[0].api_endpoint
+  api_custom_domain = !local.use_cloudfront && var.domain_name != "" && var.api_gateway_certificate_arn != ""
+  effective_origin  = local.has_custom_domain || local.api_custom_domain ? "https://${var.domain_name}" : (local.use_cloudfront ? "https://${aws_cloudfront_distribution.app[0].domain_name}" : aws_apigatewayv2_api.app[0].api_endpoint)
   secrets           = toset(["DATABASE_URL", "BACKUP_ENCRYPTION_KEY", "VAPID_PRIVATE_JWK", "MCP_SIGNING_KEY", "GEMINI_API_KEY", "OPENAI_API_KEY", "JUDGE0_TOKEN", "EMAIL_GATEWAY_TOKEN", "AV_SCAN_TOKEN"])
 }
 resource "aws_vpc" "main" {
@@ -436,6 +446,7 @@ locals {
   environment = [
     { name = "APP_RUNTIME", value = "aws" }, { name = "NODE_ENV", value = "production" },
     { name = "AWS_REGION", value = var.aws_region }, { name = "APP_ORIGIN", value = local.effective_origin },
+    { name = "PASSKEYS_ENABLED", value = tostring(var.passkeys_enabled && (local.api_custom_domain || local.has_custom_domain)) },
     { name = "S3_BUCKET", value = aws_s3_bucket.files.id }, { name = "DATABASE_POOL_MAX", value = "5" },
     { name = "DATABASE_CA_FILE", value = "/app/certs/rds-global-bundle.pem" },
     { name = "AI_PROVIDER", value = var.ai_provider }, { name = "AI_ENABLED", value = tostring(var.ai_enabled) },

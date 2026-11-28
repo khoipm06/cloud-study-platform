@@ -397,7 +397,7 @@ export async function calendarRead(
     Date.parse(to!) <= Date.parse(from!) ||
     Date.parse(to!) - Date.parse(from!) > 93 * 86400000
   )
-    s.fail(422, "Chọn khoảng lịch có múi giờ rõ ràng, tối đa 93 ngày.");
+    s.fail(422, "Chọn khoảng thời gian có múi giờ rõ ràng, tối đa 93 ngày.");
   const rows = await s.all(
     `SELECT x.*,c.title course_title,g.status goal_status,g.version goal_version,g.updated_at goal_updated_at FROM study_sessions x
     JOIN courses c ON c.id=x.course_id JOIN learning_goals g ON g.id=x.goal_id

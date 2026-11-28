@@ -22,7 +22,6 @@ import {
   socialUpload,
 } from "../../../lib/social-services";
 import { env } from "../../../lib/runtime";
-import { getChatGPTUser } from "../../chatgpt-auth";
 import { seedCourses } from "../../../lib/seed";
 import {
   grade,
@@ -52,7 +51,11 @@ import {
   operationsWrite,
   portableBackupImport,
 } from "../../../lib/operations";
-import { tutorRead, tutorWrite } from "../../../lib/tutor-services";
+import {
+  tutorRead,
+  tutorWrite,
+  tutorUpload,
+} from "../../../lib/tutor-services";
 import {
   reminderRead,
   reminderWrite,
@@ -126,34 +129,11 @@ async function normalizeMemberRole(u: any) {
 }
 async function identity(req: Request) {
   const path = new URL(req.url).pathname.replace(/^\/api\//, "").split("/");
-  const service = await env.AUTH_SERVICE?.(services(), req, path);
-  if (service) return service;
   const local = await passwordIdentity(services(), req);
   if (local) return normalizeMemberRole(local);
-  const i = await getChatGPTUser();
-  if (!i) fail(401, "Đăng nhập để lưu hành trình học của bạn.");
-  // Bootstrap requires an explicit operator-provided identity; public visitors never claim admin.
-  if (
-    env.BOOTSTRAP_ADMIN_EMAIL &&
-    i!.email.toLowerCase() === env.BOOTSTRAP_ADMIN_EMAIL.toLowerCase()
-  )
-    await run(
-      "INSERT OR IGNORE INTO settings(key,value) VALUES(?,?)",
-      "owner",
-      i!.userId,
-    );
-  const owner = await one("SELECT value FROM settings WHERE key=?", "owner");
-  await run(
-    "INSERT OR IGNORE INTO members(id,name,email,role,created_at) VALUES(?,?,?,?,?)",
-    i!.userId,
-    i!.displayName,
-    i!.email,
-    owner?.value === i!.userId ? "ADMIN" : "LEARNER",
-    now(),
-  );
-  const u = await one("SELECT * FROM members WHERE id=?", i!.userId);
-  if (u.blocked) fail(403, "Tài khoản đã bị tạm khóa.");
-  return normalizeMemberRole({ ...u, auth_provider: "CHATGPT" });
+  const service = await env.AUTH_SERVICE?.(services(), req, path);
+  if (service) return normalizeMemberRole(service);
+  return fail(401, "Đăng nhập để tiếp tục học.");
 }
 function sampleQuiz(c: any) {
   const positions: Record<string, number[]> = { "web-can-ban": [2, 3, 2] };
@@ -299,7 +279,7 @@ async function access(u: any, c: any, needEnroll = true) {
       c.id,
     ))
   )
-    fail(403, "Hãy ghi danh trước khi mở bài học.");
+    fail(403, "Tham gia khóa học để mở bài này.");
 }
 async function lesson(u: any, id: string, write = false) {
   const l = await one("SELECT * FROM lessons WHERE id=?", id);
@@ -485,7 +465,7 @@ async function handler(req: Request) {
       path[0] === "courses" &&
       path[1] &&
       !hasPasswordSession(req) &&
-      !(await getChatGPTUser())
+      !req.headers.has("authorization")
     ) {
       const c = await course(path[1]);
       if (c.status !== "PUBLISHED" || c.hidden || c.sale_pending_review)
@@ -532,6 +512,10 @@ async function handler(req: Request) {
     if (read) {
       const publicResult = await advancedPublic(services(), req, path);
       if (publicResult) return publicResult;
+    }
+    if (path[0].startsWith("passkey-") && env.PASSKEYS) {
+      const result = await env.PASSKEYS.handle(services(), req, path[0]);
+      if (result) return result;
     }
     const authResponse = await authPublic(services(), req, path);
     if (authResponse) return authResponse;
@@ -626,6 +610,7 @@ async function handler(req: Request) {
       });
     }
     if (read) fail(404, "Đường dẫn không tồn tại.");
+    if (path[0] === "tutor-document") return tutorUpload(services(), req, u);
     if (path[0] === "backup-import")
       return await portableBackupImport(services(), req, u);
     if (env.DIRECT_UPLOAD) {
@@ -764,7 +749,7 @@ async function handler(req: Request) {
           l.course_id,
         ))
       )
-        fail(403, "Hãy ghi danh trước khi lưu tiến độ.");
+        fail(403, "Tham gia khóa học để lưu tiến độ.");
       await db().batch([
         statement(
           "INSERT OR IGNORE INTO completions VALUES(?,?,?)",
@@ -813,7 +798,7 @@ async function handler(req: Request) {
           c.id,
         ))
       )
-        fail(403, "Hãy ghi danh để làm quiz.");
+        fail(403, "Tham gia khóa học để làm bài kiểm tra.");
       const q = JSON.parse(c.quiz);
       if (!q.length) fail(422, "Khóa học chưa có quiz.");
       let existing = await one(

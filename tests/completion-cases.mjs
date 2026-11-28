@@ -164,37 +164,10 @@ export async function runCompletionChecks({
     409,
   );
   assert.equal(account("owner@example.test"), undefined);
-  const native = {
-    userId: "native-password-link",
-    displayName: "Tài khoản nền tảng cũ",
-    email: "native-link@example.test",
-  };
-  ok("initialize existing platform identity", await request(native, "state"));
-  const linked = ok(
-    "authenticated platform owner explicitly enables own password",
-    await request(native, "password-enable", {
-      password: pass,
-      user_id: "owner",
-      email: "owner@example.test",
-    }),
-  );
-  assert.equal(linked.recovery_codes.length, 5);
-  assert.equal(account(native.email).user_id, native.userId);
-  assert.equal(account("owner@example.test"), undefined);
-  const nativeLogin = await request(null, "auth-login", {
-    email: native.email,
-    password: pass,
-  });
-  ok("linked password uses the same original identity", nativeLogin);
-  const linkedState = ok(
-    "linked password preserves original member data",
-    await call(cookieOf(nativeLogin), "state"),
-  );
-  assert.equal(linkedState.user.id, native.userId);
   ok(
-    "password session cannot link a different account",
+    "account linking endpoint is unavailable",
     await call(cookieA, "password-enable", { password: pass }),
-    403,
+    404,
   );
 
   const c = ok(

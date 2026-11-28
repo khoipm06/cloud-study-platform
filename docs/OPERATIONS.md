@@ -4,7 +4,6 @@
 
 | Biến                    | Cách dùng                                                                                                              |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `BOOTSTRAP_ADMIN_EMAIL` | Email ChatGPT đã xác minh của quản trị khởi tạo; chỉ dùng khi database chưa có owner                                   |
 | `BACKUP_ENCRYPTION_KEY` | Secret base64 đúng 32 byte, lưu trong môi trường hosting; không đưa vào source hoặc lời nhắc tự động                   |
 | `EMAIL_GATEWAY_URL`     | Endpoint HTTPS nhận POST gửi email theo hợp đồng bên dưới                                                              |
 | `EMAIL_GATEWAY_TOKEN`   | Bearer secret của gateway email                                                                                        |
@@ -64,7 +63,9 @@ Hạn mức trong ứng dụng là 8 lần gọi mỗi giờ cho từng tài kho
 
 ## Tài khoản riêng
 
-Đăng ký tại mục Đăng nhập/Đăng ký; quản trị duyệt trong Duyệt tài khoản riêng. Đây là duyệt thành viên cho đồ án, không chứng minh quyền sở hữu email. Đăng ký không tự liên kết với tài khoản ChatGPT có sẵn; email đã gắn tài khoản nền tảng cũ được dành riêng. Chủ tài khoản có thể đăng nhập ChatGPT rồi thêm mật khẩu trong Hồ sơ; hành động này giữ đúng ID/quyền/dữ liệu và bỏ qua mọi ID/email do trình duyệt gửi. Mọi tài khoản tự đăng ký luôn là LEARNER. Mã dự phòng chỉ hiển thị một lần; mỗi mã 128 bit ngẫu nhiên, lưu hash và dùng một lần. Quản trị không xem được mật khẩu hoặc mã gốc.
+Tạo tài khoản qua màn hình đăng ký. Quản trị viên duyệt yêu cầu tham gia, còn xác minh địa chỉ email là bước riêng. Tài khoản tự đăng ký có vai trò học viên. Mã khôi phục xuất hiện một lần, được lưu dưới dạng băm và dùng được một lần. Quản trị viên không xem được mật khẩu hoặc mã gốc.
+
+Trên AWS, người đã đăng nhập có thể thêm hoặc xóa passkey trong hồ sơ sau khi nhập lại mật khẩu. Passkey gắn với tên miền HTTPS đã cấu hình.
 
 Cookie `__Host-mohoc-session` có HttpOnly, Secure, SameSite=Lax, hạn 7 ngày. DB chỉ giữ hash token. Mật khẩu scrypt N32768/r8/p3, salt riêng, so sánh constant-time; giới hạn một phép băm mỗi Worker isolate để tránh nhân bộ nhớ, trả 503 nếu bận. Tần suất đăng nhập giới hạn theo IP và email; đăng ký theo IP. Đổi mật khẩu, khôi phục, vô hiệu hóa hoặc khôi phục toàn nền tảng đều kết thúc phiên. Chưa có MFA. Luồng email đã có qua HTTP gateway nhưng chưa cấu hình dịch vụ thật.
 

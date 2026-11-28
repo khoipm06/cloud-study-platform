@@ -7,28 +7,34 @@ import {
   Send,
   Trash2,
   RefreshCw,
+  Paperclip,
 } from "lucide-react";
 import { featureApi as api } from "./features-client";
 import { Dialog } from "./dialog";
 
 export function TutorChat({ course }: { course: any }) {
   const [threads, setThreads] = useState<any[]>([]),
-    [aiConfigured, setAiConfigured] = useState(false),
+    [documentsEnabled, setDocumentsEnabled] = useState(false),
     [data, setData] = useState<any>(null),
     [question, setQuestion] = useState(""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
-    [deleting, setDeleting] = useState(false);
+    [deleting, setDeleting] = useState(false),
+    [removingDocument, setRemovingDocument] = useState<{
+      id: string;
+      name: string;
+    } | null>(null);
   const lock = useRef(false),
     sequence = useRef(0),
     pending = useRef<{ question: string; id: string } | null>(null),
-    end = useRef<HTMLDivElement>(null);
+    end = useRef<HTMLDivElement>(null),
+    composer = useRef<HTMLTextAreaElement>(null);
   const load = async () => {
     const r = await api(
       "tutor-threads?course_id=" + encodeURIComponent(course.id),
     );
     setThreads(r.threads);
-    setAiConfigured(r.ai_configured === true);
+    setDocumentsEnabled(r.documents_enabled === true);
   };
   useEffect(() => {
     let live = true;
@@ -42,7 +48,7 @@ export function TutorChat({ course }: { course: any }) {
       .then((r) => {
         if (live) {
           setThreads(r.threads);
-          setAiConfigured(r.ai_configured === true);
+          setDocumentsEnabled(r.documents_enabled === true);
         }
       })
       .catch((e) => {
@@ -79,14 +85,15 @@ export function TutorChat({ course }: { course: any }) {
       pending.current = null;
     }
   };
+  const createThread = async () => {
+    const thread = await api("tutor-create", { course_id: course.id });
+    setData(thread);
+    return thread;
+  };
   const send = async () => {
     const text = question.trim();
     if (text.length < 2) return;
-    let current = data;
-    if (!current) {
-      current = await api("tutor-create", { course_id: course.id });
-      setData(current);
-    }
+    const current = data ?? (await createThread());
     if (!pending.current || pending.current.question !== text)
       pending.current = { question: text, id: crypto.randomUUID() };
     const r = await api("tutor-message", {
@@ -100,20 +107,35 @@ export function TutorChat({ course }: { course: any }) {
     pending.current = null;
     await load();
   };
+  const upload = async (file: File) => {
+    if (file.size > 2 * 1024 * 1024) throw new Error("Tài liệu tối đa 2 MB.");
+    const current = data ?? (await createThread());
+    const form = new FormData();
+    form.set("thread_id", current.thread.id);
+    form.set("file", file);
+    const response = await fetch("/api/tutor-document", {
+      method: "POST",
+      headers: { "X-Mo-Hoc": "1" },
+      body: form,
+    });
+    const result: { error?: string } = await response.json();
+    if (!response.ok)
+      throw new Error(result.error || "Không tải được tài liệu. Thử lại nhé.");
+    setData(result);
+    await load();
+    composer.current?.focus();
+  };
   return (
     <section className="panel section tutor-panel">
       <div className="panel-heading">
         <div>
           <h2>
-            <MessageCircle size={19} /> Hỏi học liệu
+            <MessageCircle size={19} /> Hỏi đáp
           </h2>
           <p className="form-help">
-            Hỏi về bài đọc trong khóa học và mở nguồn để đối chiếu.
+            Hỏi về bài học hoặc tài liệu bạn thêm vào cuộc trò chuyện.
           </p>
         </div>
-        <span className="tag neutral">
-          {aiConfigured ? "AI theo bài đọc" : "Tra cứu theo bài đọc"}
-        </span>
       </div>
       <div className="tutor-layout">
         <aside className="tutor-sidebar">
@@ -152,12 +174,6 @@ export function TutorChat({ course }: { course: any }) {
           </div>
         </aside>
         <div className="tutor-main">
-          {aiConfigured && (
-            <p className="learning-notice">
-              Dịch vụ AI xử lý câu hỏi và các đoạn bài đọc liên quan. Khi AI tạm
-              thời không khả dụng, bạn vẫn nhận được kết quả tra cứu.
-            </p>
-          )}
           {error && (
             <div className="alert" role="alert">
               {error}{" "}
@@ -181,10 +197,7 @@ export function TutorChat({ course }: { course: any }) {
             {!data?.messages.length && (
               <div className="tutor-empty">
                 <BookOpen size={28} />
-                <p>
-                  Nhập một khái niệm trong khóa học, ví dụ “biến lưu dữ liệu như
-                  thế nào?”.
-                </p>
+                <p>Bạn muốn tìm hiểu phần nào trong khóa học?</p>
               </div>
             )}
             {data?.total > 40 && (
@@ -200,31 +213,78 @@ export function TutorChat({ course }: { course: any }) {
                 </div>
                 <div className="tutor-answer">
                   <b>
-                    {["WORKERS_AI", "RAG"].includes(m.mode)
-                      ? "Trợ lý AI"
-                      : "Tra cứu học liệu"}
+                    {m.mode === "EXTRACTIVE_SEARCH"
+                      ? "Trích từ tài liệu"
+                      : "Trợ lý"}
                   </b>
                   <p className="tutor-answer-text">{m.answer}</p>
                   {m.citations.map((c: any) => (
-                    <blockquote key={c.lesson_id + "-" + c.paragraph}>
+                    <blockquote key={c.source_number}>
                       <p>{c.excerpt}</p>
-                      <button
-                        className="text-btn"
-                        onClick={() => {
-                          window.location.hash = `learn/${c.course_id}/${c.lesson_id}`;
-                        }}
-                      >
-                        <BookOpen size={14} /> [{c.source_number}]{" "}
-                        {c.lesson_title}
-                        {c.paragraph ? " · " + c.paragraph : ""}
-                      </button>
+                      {c.document_id ? (
+                        <footer>
+                          [{c.source_number}] {c.lesson_title}
+                        </footer>
+                      ) : (
+                        <a
+                          className="text-btn"
+                          href={
+                            c.material_id
+                              ? "/api/files/" +
+                                encodeURIComponent(c.material_id)
+                              : `#learn/${c.course_id}/${c.lesson_id}`
+                          }
+                        >
+                          <BookOpen size={14} /> [{c.source_number}]{" "}
+                          {c.lesson_title}
+                          {c.paragraph ? " · Đoạn " + c.paragraph : ""}
+                        </a>
+                      )}
                     </blockquote>
                   ))}
                 </div>
               </article>
             ))}
+            {busy && <p role="status">Đang xử lý…</p>}
             <div ref={end} />
           </div>
+          {documentsEnabled && (
+            <div className="tutor-documents">
+              <label className="tutor-file">
+                <Paperclip size={16} /> Thêm tài liệu
+                <input
+                  type="file"
+                  name="file"
+                  accept=".pdf,.txt,.md"
+                  disabled={busy}
+                  aria-describedby={"tutor-file-help-" + course.id}
+                  onChange={(event) => {
+                    const file = event.currentTarget.files?.[0];
+                    event.currentTarget.value = "";
+                    if (file) run(() => upload(file));
+                  }}
+                />
+              </label>
+              <span className="form-help" id={"tutor-file-help-" + course.id}>
+                PDF có văn bản, TXT hoặc Markdown · tối đa 2 MB mỗi tệp. AI chỉ
+                nhận các đoạn liên quan đến câu hỏi.
+              </span>
+              {data?.documents?.map(
+                (document: { id: string; name: string }) => (
+                  <button
+                    key={document.id}
+                    type="button"
+                    className="btn secondary"
+                    disabled={busy}
+                    title={"Xóa " + document.name}
+                    onClick={() => setRemovingDocument(document)}
+                  >
+                    <Trash2 size={14} /> {document.name}
+                  </button>
+                ),
+              )}
+            </div>
+          )}
           <form
             className="tutor-compose"
             onSubmit={(e) => {
@@ -236,29 +296,45 @@ export function TutorChat({ course }: { course: any }) {
               Câu hỏi về học liệu
             </label>
             <textarea
+              ref={composer}
               id={"tutor-question-" + course.id}
+              name="question"
               value={question}
-              disabled={busy}
+              readOnly={busy}
+              aria-describedby={"tutor-keyboard-" + course.id}
+              onKeyDown={(event) => {
+                if (
+                  event.key !== "Enter" ||
+                  event.shiftKey ||
+                  event.nativeEvent.isComposing ||
+                  event.nativeEvent.keyCode === 229
+                )
+                  return;
+                event.preventDefault();
+                if (!busy && !event.repeat && question.trim().length >= 2)
+                  event.currentTarget.form?.requestSubmit();
+              }}
               onChange={(e) => setQuestion(e.target.value)}
               required
               minLength={2}
               maxLength={2000}
               rows={2}
-              placeholder="Bạn muốn tìm hiểu khái niệm nào?"
+              placeholder="Nhập câu hỏi…"
             />
             <button
               className="btn primary"
+              type="submit"
               disabled={busy || question.trim().length < 2}
             >
               <Send size={16} />
-              {busy ? "Đang trả lời…" : "Gửi"}
+              Gửi
             </button>
           </form>
-          {data && (
-            <div className="tutor-footer">
-              <span className="form-help">
-                Nguồn được lưu cùng từng câu hỏi để bạn đối chiếu.
-              </span>
+          <div className="tutor-footer">
+            <span className="form-help" id={"tutor-keyboard-" + course.id}>
+              Enter để gửi · Shift+Enter để xuống dòng
+            </span>
+            {data && (
               <button
                 className="text-btn"
                 disabled={busy}
@@ -266,10 +342,45 @@ export function TutorChat({ course }: { course: any }) {
               >
                 <Trash2 size={14} /> Xóa cuộc trò chuyện
               </button>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       </div>
+      {removingDocument && data && (
+        <Dialog
+          title="Xóa tài liệu này?"
+          onClose={() => setRemovingDocument(null)}
+        >
+          <p>Các lượt chat trích dẫn tài liệu này cũng sẽ bị xóa.</p>
+          <div className="modal-actions">
+            <button
+              type="button"
+              className="btn secondary"
+              onClick={() => setRemovingDocument(null)}
+            >
+              Giữ lại
+            </button>
+            <button
+              type="button"
+              className="btn danger"
+              disabled={busy}
+              onClick={() =>
+                run(async () => {
+                  setData(
+                    await api("tutor-document-delete", {
+                      thread_id: data.thread.id,
+                      document_id: removingDocument.id,
+                    }),
+                  );
+                  setRemovingDocument(null);
+                })
+              }
+            >
+              Xóa tài liệu
+            </button>
+          </div>
+        </Dialog>
+      )}
       {deleting && data && (
         <Dialog
           title="Xóa cuộc trò chuyện này?"

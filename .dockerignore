@@ -15,3 +15,8 @@ dist
 coverage
 infra/.terraform
 *.tfstate*
+
+.local-refs
+infra/backend.hcl
+*.tfvars
+build

@@ -137,7 +137,7 @@ export async function labWrite(s: any, path: string[], u: any, b: any) {
     )
       s.fail(
         422,
-        "Lab cần 1–5 test, tối thiểu một ví dụ công khai; mỗi input/output tối đa 4.000 ký tự.",
+        "Bài thực hành cần từ 1 đến 5 bộ kiểm tra, trong đó có ít nhất một bộ công khai. Mỗi dữ liệu đầu vào và đầu ra tối đa 4.000 ký tự.",
       );
     const cases = JSON.stringify(
       b.cases.map((x: any) => ({
@@ -216,7 +216,7 @@ export async function labWrite(s: any, path: string[], u: any, b: any) {
         c.id,
       ))
     )
-      s.fail(403, "Ghi danh trước khi chạy lab.");
+      s.fail(403, "Hãy tham gia khóa học trước khi chạy bài thực hành.");
     const source = s.str(b.source_code, 1, 20000),
       id = s.str(b.request_id, 36, 36);
     if (!/^[a-f0-9-]{36}$/i.test(id)) s.fail(422, "Mã yêu cầu không hợp lệ.");

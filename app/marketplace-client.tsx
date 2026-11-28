@@ -157,7 +157,7 @@ const logLabels: Record<string, string> = {
   GRANT: "Nhận VND từ quản trị viên",
   PURCHASE: "Mua khóa học",
   SALE: "Bán khóa học",
-  ENROLL: "Ghi danh",
+  ENROLL: "Tham gia khóa học",
   COMPLETE: "Hoàn thành bài học",
   QUIZ: "Nộp quiz",
   CREATED: "Tạo khóa học",
@@ -210,7 +210,7 @@ export function MarketLog({
           <p>
             {wallet
               ? "Dùng VND mô phỏng để mua khóa học và nhận doanh thu từ khóa bạn tạo."
-              : "Theo dõi các lượt học, ghi danh, giao dịch ví và quyết định duyệt khóa học."}
+              : "Theo dõi hoạt động học tập, người tham gia, giao dịch ví và quyết định duyệt khóa học."}
           </p>
         </div>
         <button className="btn secondary" onClick={reload}>
@@ -373,14 +373,14 @@ export function CourseEnrollment({
           </>
         ) : (
           <>
-            <Check size={17} /> Ghi danh miễn phí
+            <Check size={17} /> Tham gia miễn phí
           </>
         )}
       </button>
       {confirm && (
         <Dialog title="Mua bằng Ví VND mô phỏng" onClose={close}>
           <p>
-            Ghi danh khóa <strong>{course.title}</strong>
+            Tham gia khóa học <strong>{course.title}</strong>
           </p>
           <dl className="wallet-confirm">
             <div>
@@ -424,7 +424,7 @@ export function CourseEnrollment({
               disabled={busy || !enough}
               onClick={enroll}
             >
-              {busy ? "Đang ghi danh…" : "Xác nhận mua"}
+              {busy ? (paid ? "Đang mua…" : "Đang tham gia…") : "Xác nhận mua"}
             </button>
           </div>
         </Dialog>

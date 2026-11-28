@@ -2,9 +2,10 @@
 // No network listeners, production records, or platform credentials are used.
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
-import { DatabaseSync } from "node:sqlite";
+import { DatabaseSync as NativeDatabase } from "node:sqlite";
+import { build } from "esbuild";
+import { fileURLToPath } from "node:url";
 import { AsyncLocalStorage } from "node:async_hooks";
-import ts from "typescript";
 import { runLearningChecks } from "./learning-cases.mjs";
 import { runLabChecks } from "./lab-cases.mjs";
 import { runCompletionChecks } from "./completion-cases.mjs";
@@ -13,6 +14,7 @@ import { runReminderChecks } from "./reminder-cases.mjs";
 import { runRelease16Checks } from "./release16-cases.mjs";
 import { runMarketplaceChecks } from "./marketplace-cases.mjs";
 import { runTutorAiChecks } from "./tutor-ai-cases.mjs";
+const DatabaseSync = globalThis.__recordedSqlite ?? NativeDatabase;
 const database = new DatabaseSync(":memory:");
 database.exec("PRAGMA foreign_keys=ON;");
 const migrationFiles = readdirSync(new URL("../drizzle/", import.meta.url))
@@ -93,173 +95,70 @@ const BUCKET = {
   }),
 };
 const auth = new AsyncLocalStorage();
-async function load(relative) {
-  let s = readFileSync(new URL(relative, import.meta.url), "utf8");
-  if (relative.endsWith("marketplace.ts"))
-    s = s.replace(
-      "import { validQuiz } from './rules';",
-      "const {validQuiz}=globalThis.__mohocRules;",
-    );
-  if (relative.endsWith("auth-services.ts"))
-    s = s.replace(
-      "import {emailConfiguration,issueEmailToken,emailToken} from './email-delivery';",
-      "const {emailConfiguration,issueEmailToken,emailToken}=globalThis.__mohocEmail;",
-    );
-  if (relative.endsWith("operations.ts"))
-    s = s
-      .replace(
-        "import {emailConfiguration} from './email-delivery';",
-        "const {emailConfiguration}=globalThis.__mohocEmail;",
-      )
-      .replace(
-        "import {tutorAiConfigured} from './tutor-ai';",
-        "const {tutorAiConfigured}=globalThis.__mohocTutorAi;",
+const env = {
+  DB,
+  BUCKET,
+  async AUTH_SERVICE(s) {
+    const user = auth.getStore();
+    if (!user) return null;
+    if (user.userId === "owner")
+      await s.run(
+        "INSERT OR IGNORE INTO settings(key,value) VALUES('owner',?)",
+        user.userId,
       );
-  if (relative.endsWith("tutor-services.ts"))
-    s = s
-      .replace(
-        "import {searchCourseMaterials} from './advanced-services';",
-        "const {searchCourseMaterials}=globalThis.__mohocAdvanced;",
-      )
-      .replace(
-        "import {generateTutorAnswer, tutorAiConfigured} from './tutor-ai';",
-        "const {generateTutorAnswer,tutorAiConfigured}=globalThis.__mohocTutorAi;",
-      );
-  if (relative.endsWith("social-services.ts"))
-    s = s.replace(
-      "import {fileKind} from './rules';",
-      "const {fileKind}=globalThis.__mohocRules;",
+    await s.run(
+      "INSERT OR IGNORE INTO members(id,name,email,role,created_at) VALUES(?,?,?,?,?)",
+      user.userId,
+      user.displayName,
+      user.email,
+      user.userId === "owner" ? "ADMIN" : "LEARNER",
+      s.now(),
     );
-  if (relative.endsWith("operations.ts"))
-    s = s
-      .replace(
-        "import {authRuntimeCheck} from './auth-services';",
-        "const {authRuntimeCheck}=globalThis.__mohocAuth;",
-      )
-      .replace(
-        "import {scanPendingFiles} from './social-services';",
-        "const {scanPendingFiles}=globalThis.__mohocSocial;",
-      );
-  if (relative.endsWith("operations.ts"))
-    s = s
-      .replace(
-        "import {syncLearningNotifications} from './learning-services';",
-        "const {syncLearningNotifications}=globalThis.__mohocLearning;",
-      )
-      .replace(
-        "import {expireMentorBookings} from './advanced-services';",
-        "const {expireMentorBookings}=globalThis.__mohocAdvanced;",
-      );
-  if (relative.endsWith("advanced-services.ts"))
-    s = s
-      .replace(
-        "import {validQuiz,grade,redact} from './rules';",
-        "const {validQuiz,grade,redact}=globalThis.__mohocRules;",
-      )
-      .replace(
-        "import {validTimezone} from './planning';",
-        "const {validTimezone}=globalThis.__mohocPlanning;",
-      )
-      .replace(
-        "import {recommendations} from './features';",
-        "const {recommendations}=globalThis.__mohocFeatures;",
-      );
-  if (relative.endsWith("learning-services.ts"))
-    s = s.replace(
-      "import {validTimezone,zonedDay,validDay} from './planning';",
-      "const {validTimezone,zonedDay,validDay}=globalThis.__mohocPlanning;",
-    );
-  if (relative.endsWith("features.ts"))
-    s = s.replace(
-      "import {validQuiz,csvCell} from './rules';",
-      "const {validQuiz,csvCell}=globalThis.__mohocRules;",
-    );
-  if (relative.endsWith("reminder-services.ts"))
-    s = s.replace(
-      "import {allowedPushEndpoint, validatePushKeys, pushConfiguration, sendWebPush, base64url} from './web-push';",
-      "const {allowedPushEndpoint,validatePushKeys,pushConfiguration,sendWebPush,base64url}=globalThis.__mohocPush;",
-    );
-  if (relative.endsWith("operations.ts"))
-    s = s
-      .replace(
-        "import {dispatchStudyPush} from './reminder-services';",
-        "const {dispatchStudyPush}=globalThis.__mohocReminders;",
-      )
-      .replace(
-        "import {pushRuntimeCheck} from './web-push';",
-        "const {pushRuntimeCheck}=globalThis.__mohocPush;",
-      );
-  const js = ts.transpileModule(s, {
-    compilerOptions: {
-      module: ts.ModuleKind.ESNext,
-      target: ts.ScriptTarget.ES2022,
-    },
-  }).outputText;
-  return import(
-    "data:text/javascript;base64," + Buffer.from(js).toString("base64")
-  );
-}
-const rules = await load("../lib/rules.ts");
-const seeds = await load("../lib/seed.ts");
-globalThis.__mohocRules = rules;
-const features = await load("../lib/features.ts");
-const planning = await load("../lib/planning.ts");
-globalThis.__mohocPlanning = planning;
-const learning = await load("../lib/learning-services.ts");
-globalThis.__mohocFeatures = features;
-const advanced = await load("../lib/advanced-services.ts");
-globalThis.__mohocLearning = learning;
-globalThis.__mohocAdvanced = advanced;
-const email = await load("../lib/email-delivery.ts");
-globalThis.__mohocEmail = email;
-const credentials = await load("../lib/auth-services.ts");
-globalThis.__mohocAuth = credentials;
-const commerce = await load("../lib/commerce-services.ts");
-const marketplace = await load("../lib/marketplace.ts");
-const social = await load("../lib/social-services.ts");
-globalThis.__mohocSocial = social;
-const push = await load("../lib/web-push.ts");
-globalThis.__mohocPush = push;
-const reminders = await load("../lib/reminder-services.ts");
-globalThis.__mohocReminders = reminders;
-globalThis.__mohocTutorAi = await load("../lib/tutor-ai.ts");
-const operations = await load("../lib/operations.ts");
-const labs = await load("../lib/lab-services.ts");
-const tutor = await load("../lib/tutor-services.ts");
-globalThis.__mohocTest = {
-  env: { DB, BUCKET, BOOTSTRAP_ADMIN_EMAIL: "owner@example.test" },
-  getChatGPTUser: async () => auth.getStore() || null,
-  ...rules,
-  ...seeds,
-  ...features,
-  ...learning,
-  ...advanced,
-  ...operations,
-  ...labs,
-  ...credentials,
-  ...commerce,
-  ...marketplace,
-  ...social,
-  ...reminders,
-  ...tutor,
-};
-let source = readFileSync(
-  new URL("../app/api/[...path]/route.ts", import.meta.url),
-  "utf8",
-);
-source = source.replace(/^import .*;\n/gm, "");
-source =
-  "const {env,getChatGPTUser,seedCourses,grade,redact,validQuiz,validAnswers,fileKind,videoSource,initializeFeatures,publicCatalog,featureRead,featureWrite,recommendations,learningRead,learningWrite,advancedPublic,advancedRead,advancedWrite,operationsRead,operationsWrite,portableBackupImport,tutorRead,tutorWrite,labRead,labWrite,authPublic,authRead,authWrite,passwordIdentity,hasPasswordSession,commercePublic,commerceRead,commerceWrite,accountWalletBalance,legacySaleReview,marketplaceRead,marketplaceWrite,socialRead,socialWrite,socialUpload,reminderRead,reminderWrite,calendarRead}=globalThis.__mohocTest;\n" +
-  source;
-const js = ts.transpileModule(source, {
-  compilerOptions: {
-    module: ts.ModuleKind.ESNext,
-    target: ts.ScriptTarget.ES2022,
+    const member = await s.one("SELECT * FROM members WHERE id=?", user.userId);
+    if (member.blocked) s.fail(403, "Tài khoản đã bị tạm khóa.");
+    return member;
   },
-}).outputText;
-const route = await import(
-  "data:text/javascript;base64," + Buffer.from(js).toString("base64")
+};
+globalThis.__mohocTest = {
+  env,
+};
+const { outputFiles } = await build({
+  stdin: {
+    contents: `
+      export * as route from "./app/api/[...path]/route";
+      export * as rules from "./lib/rules";
+      export { hashPassword } from "./lib/auth-services";
+      export * as planning from "./lib/planning";
+      export * as push from "./lib/web-push";
+      export * as reminders from "./lib/reminder-services";
+    `,
+    resolveDir: fileURLToPath(new URL("..", import.meta.url)),
+  },
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  target: "node22",
+  write: false,
+  plugins: [
+    {
+      name: "test-bindings",
+      setup(bundle) {
+        bundle.onResolve(
+          { filter: /^\.\.\/\.\.\/\.\.\/lib\/runtime$/ },
+          (args) => ({ path: args.path, namespace: "test-bindings" }),
+        );
+        bundle.onLoad({ filter: /.*/, namespace: "test-bindings" }, () => ({
+          contents: "export const env = globalThis.__mohocTest.env",
+        }));
+      },
+    },
+  ],
+});
+const { route, rules, planning, push, reminders, hashPassword } = await import(
+  "data:text/javascript;base64," +
+    Buffer.from(outputFiles[0].contents).toString("base64")
 );
+globalThis.__mohocTest.hashPassword = hashPassword;
 const owner = {
   userId: "owner",
   displayName: "Người tạo đồ án",
@@ -297,6 +196,7 @@ async function request(user, path, body, options = {}) {
         const headers = {
           "X-Mo-Hoc": "1",
           Origin: "https://test.local",
+          ...(user ? { Authorization: "Bearer test-service-binding" } : {}),
           ...options.headers,
         };
         const req = new Request("https://test.local/api/" + path, {
@@ -1416,7 +1316,7 @@ await runTutorAiChecks({
   ok,
   database,
   owner,
-  env: globalThis.__mohocTest.env,
+  env,
 });
 assert.equal(
   database.prepare("SELECT count(*) n FROM push_subscriptions").get().n,
@@ -1442,8 +1342,3 @@ console.log(
 );
 database.close();
 delete globalThis.__mohocTest;
-delete globalThis.__mohocRules;
-delete globalThis.__mohocPlanning;
-delete globalThis.__mohocFeatures;
-delete globalThis.__mohocLearning;
-delete globalThis.__mohocAdvanced;

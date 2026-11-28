@@ -50,9 +50,11 @@ export const BACKUP_TABLES = [
   "tutor_messages",
   "course_review_events",
   "wallet_transactions",
-  ...(process.env.APP_RUNTIME === "aws" ? ["ai_quiz_drafts"] : []),
+  ...(process.env.APP_RUNTIME === "aws"
+    ? ["ai_quiz_drafts", "tutor_documents", "passkeys"]
+    : []),
 ];
-export const BACKUP_SCHEMA_VERSION = process.env.APP_RUNTIME === "aws" ? 5 : 4;
+export const BACKUP_SCHEMA_VERSION = process.env.APP_RUNTIME === "aws" ? 6 : 4;
 const encoder = new TextEncoder(),
   decoder = new TextDecoder();
 function base64(bytes: Uint8Array) {
@@ -202,6 +204,8 @@ async function validateSnapshot(s: any, snapshot: any, storedVersion?: number) {
   ];
   if (version < 5 && process.env.APP_RUNTIME === "aws")
     optional.push("ai_quiz_drafts");
+  if (process.env.APP_RUNTIME === "aws" && version < 6)
+    optional.push("tutor_documents", "passkeys");
   if (version < 4) optional.push("course_review_events", "wallet_transactions");
   for (const t of optional)
     if (!(t in snapshot.columns) && !(t in snapshot.tables)) {

@@ -88,7 +88,6 @@ pnpm install --frozen-lockfile
 Tạo `.dev.vars` nếu cần email quản trị khởi tạo cho database portable:
 
 ```text
-BOOTSTRAP_ADMIN_EMAIL=seedy@sites.test
 ```
 
 Giá trị này chỉ dùng trong môi trường phát triển portable. Không commit `.dev.vars` hoặc secret.

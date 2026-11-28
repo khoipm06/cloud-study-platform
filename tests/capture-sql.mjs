@@ -1,6 +1,6 @@
 // Capture the unchanged acceptance suite at its SQLite boundary for PostgreSQL replay.
 import { DatabaseSync as NativeDatabase } from "node:sqlite";
-import { readFileSync, writeFileSync, unlinkSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 const events = [];
 let opened = 0;
 class RecordedDatabase {
@@ -52,24 +52,13 @@ class RecordedDatabase {
     return this.inner.close();
   }
 }
-globalThis.__recordedSqlite = { DatabaseSync: RecordedDatabase };
-const original = readFileSync(
-  new URL("./api.test.mjs", import.meta.url),
-  "utf8",
-);
-const modified = original.replace(
-  "import {DatabaseSync} from 'node:sqlite';",
-  "const {DatabaseSync}=globalThis.__recordedSqlite;",
-);
-const path = new URL("./.capture-acceptance.mjs", import.meta.url);
-writeFileSync(path, modified);
+globalThis.__recordedSqlite = RecordedDatabase;
 try {
-  await import(path.href);
+  await import("./api.test.mjs");
 } finally {
   writeFileSync(
     process.env.SQL_CAPTURE_FILE || "/tmp/cloud-study-sql.json",
     JSON.stringify(events),
   );
-  unlinkSync(path);
   delete globalThis.__recordedSqlite;
 }

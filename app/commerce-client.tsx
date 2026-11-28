@@ -87,7 +87,7 @@ export function CertificatesPage({
           }}
         >
           <label>
-            Khóa đã ghi danh
+            Khóa học bạn đã tham gia
             <select name="course_id" required>
               <option value="">Chọn khóa học</option>
               {courses
@@ -104,8 +104,8 @@ export function CertificatesPage({
           </button>
         </form>
         <p className="form-help">
-          Chứng nhận nội bộ của đồ án, không phải văn bằng hoặc chứng chỉ nghề
-          nghiệp được công nhận.
+          Chứng nhận do Cloud study platform cấp; không phải văn bằng hoặc
+          chứng chỉ nghề nghiệp được công nhận.
         </p>
       </section>
       <div className="certificate-grid section">
@@ -229,7 +229,7 @@ export function CertificateVerify({ id }: { id: string }) {
           </p>
           <small>Mã: {data.id}</small>
           <p className="form-help">
-            Chứng nhận hoàn thành nội bộ của đồ án Cloud study platform.
+            Chứng nhận hoàn thành do Cloud study platform cấp.
           </p>
         </article>
       ) : (

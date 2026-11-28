@@ -460,7 +460,7 @@ export function CourseReport({ courseId }: { courseId: string }) {
           <div className="admin-stats">
             <div className="panel">
               <strong>{data.stats.enrollments}</strong>
-              <span>Lượt ghi danh</span>
+              <span>Số người tham gia</span>
             </div>
             <div className="panel">
               <strong>{data.stats.completed}</strong>
@@ -513,7 +513,7 @@ export function CourseReport({ courseId }: { courseId: string }) {
                 </tbody>
               </table>
               {!data.learners.length && (
-                <p className="padded muted">Chưa có học viên ghi danh.</p>
+                <p className="padded muted">Chưa có người tham gia khóa học.</p>
               )}
               <Pagination
                 page={page}
@@ -525,7 +525,7 @@ export function CourseReport({ courseId }: { courseId: string }) {
           ) : (
             <p className="muted">
               Quản trị viên xem số liệu tổng hợp. Danh sách học viên chỉ dành
-              cho chủ khóa.
+              cho người tạo khóa học.
             </p>
           )}
         </>
