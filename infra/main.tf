@@ -24,6 +24,14 @@ variable "zone_id" {
   type    = string
   default = ""
 }
+variable "edge_mode" {
+  type    = string
+  default = "cloudfront"
+  validation {
+    condition     = contains(["cloudfront", "apigw"], var.edge_mode)
+    error_message = "Edge mode must be cloudfront or apigw."
+  }
+}
 variable "image_tag" { default = "bootstrap" }
 variable "github_repository" { type = string }
 variable "bedrock_model_arns" {
@@ -58,8 +66,9 @@ data "aws_availability_zones" "available" { state = "available" }
 data "aws_caller_identity" "current" {}
 locals {
   azs               = slice(data.aws_availability_zones.available.names, 0, 2)
-  has_custom_domain = var.domain_name != "" && var.zone_id != ""
-  effective_origin  = local.has_custom_domain ? "https://${var.domain_name}" : "https://${aws_cloudfront_distribution.app.domain_name}"
+  use_cloudfront    = var.edge_mode == "cloudfront"
+  has_custom_domain = local.use_cloudfront && var.domain_name != "" && var.zone_id != ""
+  effective_origin  = local.use_cloudfront ? (local.has_custom_domain ? "https://${var.domain_name}" : "https://${aws_cloudfront_distribution.app[0].domain_name}") : aws_apigatewayv2_api.app[0].api_endpoint
   secrets           = toset(["DATABASE_URL", "BACKUP_ENCRYPTION_KEY", "VAPID_PRIVATE_JWK", "MCP_SIGNING_KEY", "GEMINI_API_KEY", "OPENAI_API_KEY", "JUDGE0_TOKEN", "EMAIL_GATEWAY_TOKEN", "AV_SCAN_TOKEN"])
 }
 resource "aws_vpc" "main" {
@@ -152,6 +161,7 @@ resource "aws_security_group" "db" {
 }
 data "aws_ec2_managed_prefix_list" "cloudfront" { name = "com.amazonaws.global.cloudfront.origin-facing" }
 resource "aws_vpc_security_group_ingress_rule" "cloudfront" {
+  count             = local.use_cloudfront ? 1 : 0
   security_group_id = aws_security_group.alb.id
   prefix_list_id    = data.aws_ec2_managed_prefix_list.cloudfront.id
   ip_protocol       = "tcp"

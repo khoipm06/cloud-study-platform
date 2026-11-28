@@ -20,6 +20,7 @@ resource "aws_acm_certificate_validation" "edge" {
   validation_record_fqdns = [for record in aws_route53_record.certificate : record.fqdn]
 }
 resource "aws_wafv2_web_acl" "edge" {
+  count    = local.use_cloudfront ? 1 : 0
   provider = aws.edge
   name     = var.name
   scope    = "CLOUDFRONT"
@@ -75,6 +76,7 @@ resource "aws_wafv2_web_acl" "edge" {
   }
 }
 resource "aws_cloudfront_vpc_origin" "app" {
+  count = local.use_cloudfront ? 1 : 0
   vpc_origin_endpoint_config {
     name                   = var.name
     arn                    = aws_lb.app.arn
@@ -89,6 +91,7 @@ resource "aws_cloudfront_vpc_origin" "app" {
   depends_on = [aws_lb_listener.app, aws_vpc_security_group_ingress_rule.cloudfront]
 }
 resource "aws_cloudfront_cache_policy" "dynamic" {
+  count       = local.use_cloudfront ? 1 : 0
   name        = "${var.name}-dynamic"
   min_ttl     = 0
   default_ttl = 0
@@ -100,12 +103,14 @@ resource "aws_cloudfront_cache_policy" "dynamic" {
   }
 }
 resource "aws_cloudfront_origin_request_policy" "all" {
-  name = "${var.name}-all-viewer"
+  count = local.use_cloudfront ? 1 : 0
+  name  = "${var.name}-all-viewer"
   cookies_config { cookie_behavior = "all" }
   headers_config { header_behavior = "allViewer" }
   query_strings_config { query_string_behavior = "all" }
 }
 resource "aws_cloudfront_cache_policy" "static" {
+  count       = local.use_cloudfront ? 1 : 0
   name        = "${var.name}-immutable"
   min_ttl     = 31536000
   default_ttl = 31536000
@@ -119,22 +124,23 @@ resource "aws_cloudfront_cache_policy" "static" {
   }
 }
 resource "aws_cloudfront_distribution" "app" {
+  count           = local.use_cloudfront ? 1 : 0
   enabled         = true
   is_ipv6_enabled = true
   aliases         = local.has_custom_domain ? [var.domain_name] : []
-  web_acl_id      = aws_wafv2_web_acl.edge.arn
+  web_acl_id      = aws_wafv2_web_acl.edge[0].arn
   origin {
     domain_name = aws_lb.app.dns_name
     origin_id   = "application"
-    vpc_origin_config { vpc_origin_id = aws_cloudfront_vpc_origin.app.id }
+    vpc_origin_config { vpc_origin_id = aws_cloudfront_vpc_origin.app[0].id }
   }
   default_cache_behavior {
     target_origin_id         = "application"
     viewer_protocol_policy   = "redirect-to-https"
     allowed_methods          = ["GET", "HEAD", "OPTIONS", "POST", "PUT", "PATCH", "DELETE"]
     cached_methods           = ["GET", "HEAD"]
-    cache_policy_id          = aws_cloudfront_cache_policy.dynamic.id
-    origin_request_policy_id = aws_cloudfront_origin_request_policy.all.id
+    cache_policy_id          = aws_cloudfront_cache_policy.dynamic[0].id
+    origin_request_policy_id = aws_cloudfront_origin_request_policy.all[0].id
   }
   ordered_cache_behavior {
     path_pattern           = "/_next/static/*"
@@ -142,7 +148,7 @@ resource "aws_cloudfront_distribution" "app" {
     viewer_protocol_policy = "redirect-to-https"
     allowed_methods        = ["GET", "HEAD", "OPTIONS"]
     cached_methods         = ["GET", "HEAD"]
-    cache_policy_id        = aws_cloudfront_cache_policy.static.id
+    cache_policy_id        = aws_cloudfront_cache_policy.static[0].id
     compress               = true
   }
   dynamic "ordered_cache_behavior" {
@@ -153,8 +159,8 @@ resource "aws_cloudfront_distribution" "app" {
       viewer_protocol_policy   = "https-only"
       allowed_methods          = ["GET", "HEAD", "OPTIONS", "POST", "PUT", "PATCH", "DELETE"]
       cached_methods           = ["GET", "HEAD"]
-      cache_policy_id          = aws_cloudfront_cache_policy.dynamic.id
-      origin_request_policy_id = aws_cloudfront_origin_request_policy.all.id
+      cache_policy_id          = aws_cloudfront_cache_policy.dynamic[0].id
+      origin_request_policy_id = aws_cloudfront_origin_request_policy.all[0].id
     }
   }
   restrictions {
@@ -175,10 +181,67 @@ resource "aws_route53_record" "app" {
   name    = var.domain_name
   type    = "A"
   alias {
-    name                   = aws_cloudfront_distribution.app.domain_name
-    zone_id                = aws_cloudfront_distribution.app.hosted_zone_id
+    name                   = aws_cloudfront_distribution.app[0].domain_name
+    zone_id                = aws_cloudfront_distribution.app[0].hosted_zone_id
     evaluate_target_health = false
   }
 }
-output "cloudfront_domain" { value = aws_cloudfront_distribution.app.domain_name }
+
+resource "aws_security_group" "vpc_link" {
+  count  = local.use_cloudfront ? 0 : 1
+  name   = "${var.name}-vpc-link"
+  vpc_id = aws_vpc.main.id
+}
+resource "aws_vpc_security_group_egress_rule" "vpc_link_alb" {
+  count                        = local.use_cloudfront ? 0 : 1
+  security_group_id            = aws_security_group.vpc_link[0].id
+  referenced_security_group_id = aws_security_group.alb.id
+  ip_protocol                  = "tcp"
+  from_port                    = 80
+  to_port                      = 80
+}
+resource "aws_vpc_security_group_ingress_rule" "alb_vpc_link" {
+  count                        = local.use_cloudfront ? 0 : 1
+  security_group_id            = aws_security_group.alb.id
+  referenced_security_group_id = aws_security_group.vpc_link[0].id
+  ip_protocol                  = "tcp"
+  from_port                    = 80
+  to_port                      = 80
+}
+resource "aws_apigatewayv2_vpc_link" "app" {
+  count              = local.use_cloudfront ? 0 : 1
+  name               = var.name
+  security_group_ids = [aws_security_group.vpc_link[0].id]
+  subnet_ids         = aws_subnet.app[*].id
+}
+resource "aws_apigatewayv2_api" "app" {
+  count         = local.use_cloudfront ? 0 : 1
+  name          = var.name
+  protocol_type = "HTTP"
+}
+resource "aws_apigatewayv2_integration" "app" {
+  count                  = local.use_cloudfront ? 0 : 1
+  api_id                 = aws_apigatewayv2_api.app[0].id
+  integration_type       = "HTTP_PROXY"
+  integration_uri        = aws_lb_listener.app.arn
+  integration_method     = "ANY"
+  connection_type        = "VPC_LINK"
+  connection_id          = aws_apigatewayv2_vpc_link.app[0].id
+  payload_format_version = "1.0"
+}
+resource "aws_apigatewayv2_route" "app" {
+  count     = local.use_cloudfront ? 0 : 1
+  api_id    = aws_apigatewayv2_api.app[0].id
+  route_key = "$default"
+  target    = "integrations/${aws_apigatewayv2_integration.app[0].id}"
+}
+resource "aws_apigatewayv2_stage" "app" {
+  count       = local.use_cloudfront ? 0 : 1
+  api_id      = aws_apigatewayv2_api.app[0].id
+  name        = "$default"
+  auto_deploy = true
+}
+
+output "cloudfront_domain" { value = local.use_cloudfront ? aws_cloudfront_distribution.app[0].domain_name : null }
 output "cloudfront_url" { value = local.effective_origin }
+output "app_url" { value = local.effective_origin }

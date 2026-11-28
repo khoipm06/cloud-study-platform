@@ -4,7 +4,7 @@ This branch uses the source of the existing 1.7.1 Site as its baseline. Its prod
 
 ## Architecture and deployment inputs
 
-Terraform provisions Singapore networking in two Availability Zones, two NAT gateways, an internal Application Load Balancer, Fargate, PostgreSQL 16 Multi-AZ, RDS Proxy, a private S3 bucket, and Secrets Manager. CloudFront reaches the internal ALB through a VPC origin. ACM and WAF use the us-east-1 provider. The worker is a separate one-shot Fargate task launched every 15 minutes.
+Terraform provisions networking in two Availability Zones (default `ap-southeast-1`, configurable via `aws_region`), two NAT gateways, an internal Application Load Balancer, Fargate, PostgreSQL 16 Multi-AZ, RDS Proxy, a private S3 bucket, and Secrets Manager. By default (`edge_mode = "cloudfront"`), CloudFront reaches the internal ALB through a VPC origin with ACM and WAF in `us-east-1`. Set `edge_mode = "apigw"` to expose an API Gateway HTTP API + VPC Link HTTPS endpoint in front of the internal ALB when CloudFront distribution creation is not yet verified on the AWS account. The worker is a separate one-shot Fargate task launched every 15 minutes.
 
 Provide an AWS account with permission for these resources, an optional Route 53 public hosted zone and domain (when omitted, CloudFront serves over its default HTTPS domain), an optional confirmed alarm email, and either the account's existing GitHub OIDC provider ARN or `create_github_oidc_provider = true`. Set `github_repository` to the repository that will receive this source. Configure an encrypted S3 Terraform backend with state locking and restricted access. Domain and backend values belong in local configuration or CI variables.
 
