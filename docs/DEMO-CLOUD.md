@@ -15,6 +15,7 @@ Website tiếp tục chạy trên hosting hiện có. Lab dùng máy riêng tron
    ```
 
    Script cài Judge0 CE v1.13.1, tạo secret trên EC2 và buộc API lắng nghe ở localhost. Phép thử kiểm tra xác thực, mạng của bài nộp và kết quả của hai test Python. Có thể chạy lại bằng `sudo bash judge0-demo.sh check`.
+
 4. Sau khi phép thử qua và lớp cho phép đường HTTPS công khai có xác thực, cài `cloudflared` rồi chạy `bash judge0-demo.sh tunnel` trong phiên riêng. Quick Tunnel tạo URL HTTPS tạm thời và hoạt động khi tiến trình còn chạy. Lấy URL này cho `JUDGE0_URL`. Dùng giá trị `AUTHN_TOKEN` trong tệp root `/opt/cloud-study-judge0/judge0.conf` làm secret `JUDGE0_TOKEN` của hosting. [Cài cloudflared](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/) · [Quick Tunnels](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/trycloudflare/).
 5. Khi buổi demo kết thúc, dừng tunnel và EC2 theo quy trình của lớp. Kiểm tra tài nguyên và tín dụng trong Learner Lab. Lần mở Quick Tunnel mới có URL mới. Cập nhật `JUDGE0_URL` cho buổi demo tiếp theo.
 
@@ -34,4 +35,5 @@ Website tiếp tục chạy trên hosting hiện có. Lab dùng máy riêng tron
    ```
 
    Chờ điểm và xác nhận test ẩn chỉ hiển thị trạng thái chấm. Nộp một bài sai và xác nhận điểm phản ánh kết quả từng test.
+
 3. Trong **Hỏi học liệu**, hỏi một khái niệm có trong bài đọc. Kiểm tra câu trả lời hiển thị **Trợ lý AI**, có trích dẫn và mở đúng bài học. Thử một từ không có trong khóa để kiểm tra trạng thái tra cứu khi thiếu nguồn.

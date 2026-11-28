@@ -2,21 +2,21 @@
 
 ## Cấu hình runtime
 
-| Biến | Cách dùng |
-| --- | --- |
-| `BOOTSTRAP_ADMIN_EMAIL` | Email ChatGPT đã xác minh của quản trị khởi tạo; chỉ dùng khi database chưa có owner |
-| `BACKUP_ENCRYPTION_KEY` | Secret base64 đúng 32 byte, lưu trong môi trường hosting; không đưa vào source hoặc lời nhắc tự động |
-| `EMAIL_GATEWAY_URL` | Endpoint HTTPS nhận POST gửi email theo hợp đồng bên dưới |
-| `EMAIL_GATEWAY_TOKEN` | Bearer secret của gateway email |
-| `EMAIL_FROM` | Địa chỉ gửi đã được nhà cung cấp cho phép |
-| `AV_SCAN_URL` | Endpoint HTTPS scanner riêng theo hợp đồng bên dưới |
-| `AV_SCAN_TOKEN` | Secret Bearer của scanner nếu có |
-| `JUDGE0_URL` | URL HTTPS của dịch vụ Judge0 CE do nhóm quản lý hoặc đã được phép sử dụng; không mặc định gửi mã đến dịch vụ công cộng |
-| `JUDGE0_TOKEN` | Secret xác thực X-Auth-Token nếu provider yêu cầu |
-| `CLOUDFLARE_ACCOUNT_ID` | Account ID 32 ký tự hex của tài khoản có Workers AI |
-| `CLOUDFLARE_AI_TOKEN` | Secret API token chỉ cấp quyền Workers AI trong tài khoản đó |
-| `VAPID_PRIVATE_JWK` | Secret JSON JWK EC/P-256 có d/x/y, chỉ dùng ký Web Push ES256 |
-| `VAPID_SUBJECT` | URI liên hệ HTTPS hoặc mailto của đơn vị vận hành; website hiện dùng origin HTTPS |
+| Biến                    | Cách dùng                                                                                                              |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `BOOTSTRAP_ADMIN_EMAIL` | Email ChatGPT đã xác minh của quản trị khởi tạo; chỉ dùng khi database chưa có owner                                   |
+| `BACKUP_ENCRYPTION_KEY` | Secret base64 đúng 32 byte, lưu trong môi trường hosting; không đưa vào source hoặc lời nhắc tự động                   |
+| `EMAIL_GATEWAY_URL`     | Endpoint HTTPS nhận POST gửi email theo hợp đồng bên dưới                                                              |
+| `EMAIL_GATEWAY_TOKEN`   | Bearer secret của gateway email                                                                                        |
+| `EMAIL_FROM`            | Địa chỉ gửi đã được nhà cung cấp cho phép                                                                              |
+| `AV_SCAN_URL`           | Endpoint HTTPS scanner riêng theo hợp đồng bên dưới                                                                    |
+| `AV_SCAN_TOKEN`         | Secret Bearer của scanner nếu có                                                                                       |
+| `JUDGE0_URL`            | URL HTTPS của dịch vụ Judge0 CE do nhóm quản lý hoặc đã được phép sử dụng; không mặc định gửi mã đến dịch vụ công cộng |
+| `JUDGE0_TOKEN`          | Secret xác thực X-Auth-Token nếu provider yêu cầu                                                                      |
+| `CLOUDFLARE_ACCOUNT_ID` | Account ID 32 ký tự hex của tài khoản có Workers AI                                                                    |
+| `CLOUDFLARE_AI_TOKEN`   | Secret API token chỉ cấp quyền Workers AI trong tài khoản đó                                                           |
+| `VAPID_PRIVATE_JWK`     | Secret JSON JWK EC/P-256 có d/x/y, chỉ dùng ký Web Push ES256                                                          |
+| `VAPID_SUBJECT`         | URI liên hệ HTTPS hoặc mailto của đơn vị vận hành; website hiện dùng origin HTTPS                                      |
 
 Trên website được bàn giao, khóa backup đã được tạo và lưu ở cấu hình hosting. Bộ source không chứa khóa. Khi triển khai mới, tạo khóa bằng `crypto.randomBytes(32).toString('base64')` trong Node rồi lưu qua công cụ quản lý secret. Giữ khóa trong kho secret do người vận hành kiểm soát. Không đổi hoặc xóa khóa khi còn cần khôi phục backup cũ; bản MVP chưa có nhiều key ID hoặc quy trình rotate khóa. Không có khóa thì không giải mã được bản sao lưu.
 

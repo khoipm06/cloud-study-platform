@@ -23,14 +23,14 @@ Backup schema 2 của 1.4 vẫn tương thích; thiết bị/outbox không đư�
 
 ## Phần còn phụ thuộc cấu hình
 
-| Phần | Cần bổ sung |
-| --- | --- |
-| AI tutor | Chọn provider và API key; chưa dùng OpenAI Developers theo lựa chọn trước |
-| Lab Python | Judge0 riêng có sandbox và giới hạn thực thi; chưa chạy mã thật |
-| VNPay sandbox | Merchant/secret, đăng ký IPN, giao dịch nghiệm thu |
-| Quét mã độc | Scanner riêng; hiện dùng cách ly/duyệt thủ công |
-| Email | Nhà cung cấp gửi email, domain và cấu hình; chưa xác minh/reset qua email |
-| Nhắc đúng giờ hơn | Scheduler có chu kỳ dưới 1 giờ, nếu đồ án cần cam kết thời gian |
-| Phục hồi/tải | Restore ở cloud thử riêng, sao lưu ngoài tài khoản, đo tải và RPO/RTO |
+| Phần              | Cần bổ sung                                                               |
+| ----------------- | ------------------------------------------------------------------------- |
+| AI tutor          | Chọn provider và API key; chưa dùng OpenAI Developers theo lựa chọn trước |
+| Lab Python        | Judge0 riêng có sandbox và giới hạn thực thi; chưa chạy mã thật           |
+| VNPay sandbox     | Merchant/secret, đăng ký IPN, giao dịch nghiệm thu                        |
+| Quét mã độc       | Scanner riêng; hiện dùng cách ly/duyệt thủ công                           |
+| Email             | Nhà cung cấp gửi email, domain và cấu hình; chưa xác minh/reset qua email |
+| Nhắc đúng giờ hơn | Scheduler có chu kỳ dưới 1 giờ, nếu đồ án cần cam kết thời gian           |
+| Phục hồi/tải      | Restore ở cloud thử riêng, sao lưu ngoài tài khoản, đo tải và RPO/RTO     |
 
 Chưa tuyên bố toàn bộ đặc tả hoàn thành.

@@ -65,8 +65,12 @@
   font-size: 12px;
 }
 
-.wallet-in { color: #216149; }
-.wallet-out { color: #8a442b; }
+.wallet-in {
+  color: #216149;
+}
+.wallet-out {
+  color: #8a442b;
+}
 
 .wallet-confirm {
   margin: 14px 0;

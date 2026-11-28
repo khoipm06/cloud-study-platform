@@ -6,52 +6,52 @@ AWS deployment instructions are in [AWS-DEPLOYMENT.md](docs/AWS-DEPLOYMENT.md).
 
 ## Tính năng
 
-| Nhóm | Nội dung |
-| --- | --- |
-| Tài khoản riêng | Đăng ký email/mật khẩu, duyệt bởi quản trị, phiên HttpOnly, đăng xuất, đổi mật khẩu, 5 mã khôi phục dùng một lần. Đã có luồng liên kết xác minh và reset email qua HTTP gateway; chưa cấu hình dịch vụ gửi thật. |
-| Học tập | Thư viện công khai, tìm kiếm/lọc/phân trang, ghi danh miễn phí hoặc mua bằng Ví VND, bài đọc/video HTTPS, học liệu PDF/ảnh, tiến độ theo bài bắt buộc, ghi chú riêng |
-| Luyện tập | Quiz cuối khóa và nhiều quiz theo chủ đề; ngân hàng câu hỏi; revision và snapshot bất biến; lưu/bỏ chọn đáp án; tiếp tục lượt chưa nộp; chấm trên máy chủ; kết quả, lời giải và liên kết ôn tập |
-| Kế hoạch | Mục tiêu theo khóa, lịch tuần, phiên học, múi giờ/DST, chống trùng lịch, nhắc trong ứng dụng, đánh dấu đã đọc |
-| Nhắc ngoài ứng dụng | Web Push opt-in trên tối đa 5 thiết bị/người; nút gửi thử; hàng đợi, gửi lại có backoff, bỏ qua lịch hủy/ẩn/đã đọc; xuất lịch tuần .ics với alarm. Cần cấp quyền trên thiết bị; lịch máy chủ vẫn mỗi giờ. |
-| Cộng đồng | Thảo luận theo khóa, bài viết/bình luận, sửa/gỡ nội dung của mình, báo cáo, giới hạn đăng, kiểm duyệt và nhật ký |
-| Mentor | Quyền mentor được cấp riêng; hồ sơ công khai tự chọn; mở/đóng giờ, giữ chỗ, xác nhận/từ chối/hủy/hết hạn/hoàn tất; liên kết họp riêng; đánh giá sau buổi |
-| Chứng nhận | Cấp khi hoàn thành bài bắt buộc và đạt quiz ≥70; bản in/lưu PDF, chia sẻ tự chọn, xác thực công khai và thu hồi có lý do |
-| Ví VND mô phỏng | Nhận 500.000 ₫ khi mở ví lần đầu, mua khóa học, nhận doanh thu khóa đã bán và xem giao dịch. Quản trị viên có thể cấp thêm VND. |
-| Nhật ký hoạt động | Lịch sử riêng của tài khoản gồm ghi danh, mua bán, hoàn thành bài học, nộp quiz, tạo khóa và kết quả duyệt. |
-| Tin nhắn riêng | Hai thành viên cùng khóa, chặn/bỏ chặn, tắt nhận tin, trạng thái đã đọc, gỡ tin của mình, phân trang và cập nhật khi mở trang |
-| Tệp cộng đồng | PDF/ảnh trên bài viết hoặc tin nhắn, cách ly PENDING, scanner HTTP hoặc duyệt thủ công có lý do, tải có kiểm tra quyền |
-| Hỏi học liệu | Trò chuyện theo khóa, lịch sử riêng và nguồn từ bài đọc. Sau khi kết nối Workers AI, trợ lý giải thích bằng tiếng Việt và dẫn nguồn. Tra cứu trích đoạn vẫn dùng được khi AI chưa kết nối, tới hạn mức hoặc lỗi dịch vụ. |
-| Lab | Biên soạn Python 3, ví dụ công khai/test ẩn, mã khởi đầu, kết nối Judge0, chạy/chấm bất đồng bộ và lịch sử riêng. **Cần dịch vụ thực thi riêng để chạy thật.** |
-| Người tạo khóa học | Mọi tài khoản đăng nhập đều có thể soạn bài và quiz, đặt giá, gửi duyệt, theo dõi phản hồi, lưu trữ khóa và xem báo cáo của khóa mình. |
-| Quản trị | Duyệt khóa miễn phí và trả phí, cấp VND, tìm và khóa tài khoản, cấp quyền mentor, quản lý danh mục và nhật ký hệ thống |
-| Vận hành | Health/readiness, chạy nhắc học đến hạn cho nhiều người dùng, hết hạn lịch mentor, dọn học liệu, sao lưu AES-256-GCM cả dữ liệu và bản sao tệp, xem trước/khôi phục toàn bộ chỉ cho chủ nền tảng; xuất/nhập gói đầy đủ .mohoc để giữ riêng |
+| Nhóm                | Nội dung                                                                                                                                                                                                                                   |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Tài khoản riêng     | Đăng ký email/mật khẩu, duyệt bởi quản trị, phiên HttpOnly, đăng xuất, đổi mật khẩu, 5 mã khôi phục dùng một lần. Đã có luồng liên kết xác minh và reset email qua HTTP gateway; chưa cấu hình dịch vụ gửi thật.                           |
+| Học tập             | Thư viện công khai, tìm kiếm/lọc/phân trang, ghi danh miễn phí hoặc mua bằng Ví VND, bài đọc/video HTTPS, học liệu PDF/ảnh, tiến độ theo bài bắt buộc, ghi chú riêng                                                                       |
+| Luyện tập           | Quiz cuối khóa và nhiều quiz theo chủ đề; ngân hàng câu hỏi; revision và snapshot bất biến; lưu/bỏ chọn đáp án; tiếp tục lượt chưa nộp; chấm trên máy chủ; kết quả, lời giải và liên kết ôn tập                                            |
+| Kế hoạch            | Mục tiêu theo khóa, lịch tuần, phiên học, múi giờ/DST, chống trùng lịch, nhắc trong ứng dụng, đánh dấu đã đọc                                                                                                                              |
+| Nhắc ngoài ứng dụng | Web Push opt-in trên tối đa 5 thiết bị/người; nút gửi thử; hàng đợi, gửi lại có backoff, bỏ qua lịch hủy/ẩn/đã đọc; xuất lịch tuần .ics với alarm. Cần cấp quyền trên thiết bị; lịch máy chủ vẫn mỗi giờ.                                  |
+| Cộng đồng           | Thảo luận theo khóa, bài viết/bình luận, sửa/gỡ nội dung của mình, báo cáo, giới hạn đăng, kiểm duyệt và nhật ký                                                                                                                           |
+| Mentor              | Quyền mentor được cấp riêng; hồ sơ công khai tự chọn; mở/đóng giờ, giữ chỗ, xác nhận/từ chối/hủy/hết hạn/hoàn tất; liên kết họp riêng; đánh giá sau buổi                                                                                   |
+| Chứng nhận          | Cấp khi hoàn thành bài bắt buộc và đạt quiz ≥70; bản in/lưu PDF, chia sẻ tự chọn, xác thực công khai và thu hồi có lý do                                                                                                                   |
+| Ví VND mô phỏng     | Nhận 500.000 ₫ khi mở ví lần đầu, mua khóa học, nhận doanh thu khóa đã bán và xem giao dịch. Quản trị viên có thể cấp thêm VND.                                                                                                            |
+| Nhật ký hoạt động   | Lịch sử riêng của tài khoản gồm ghi danh, mua bán, hoàn thành bài học, nộp quiz, tạo khóa và kết quả duyệt.                                                                                                                                |
+| Tin nhắn riêng      | Hai thành viên cùng khóa, chặn/bỏ chặn, tắt nhận tin, trạng thái đã đọc, gỡ tin của mình, phân trang và cập nhật khi mở trang                                                                                                              |
+| Tệp cộng đồng       | PDF/ảnh trên bài viết hoặc tin nhắn, cách ly PENDING, scanner HTTP hoặc duyệt thủ công có lý do, tải có kiểm tra quyền                                                                                                                     |
+| Hỏi học liệu        | Trò chuyện theo khóa, lịch sử riêng và nguồn từ bài đọc. Sau khi kết nối Workers AI, trợ lý giải thích bằng tiếng Việt và dẫn nguồn. Tra cứu trích đoạn vẫn dùng được khi AI chưa kết nối, tới hạn mức hoặc lỗi dịch vụ.                   |
+| Lab                 | Biên soạn Python 3, ví dụ công khai/test ẩn, mã khởi đầu, kết nối Judge0, chạy/chấm bất đồng bộ và lịch sử riêng. **Cần dịch vụ thực thi riêng để chạy thật.**                                                                             |
+| Người tạo khóa học  | Mọi tài khoản đăng nhập đều có thể soạn bài và quiz, đặt giá, gửi duyệt, theo dõi phản hồi, lưu trữ khóa và xem báo cáo của khóa mình.                                                                                                     |
+| Quản trị            | Duyệt khóa miễn phí và trả phí, cấp VND, tìm và khóa tài khoản, cấp quyền mentor, quản lý danh mục và nhật ký hệ thống                                                                                                                     |
+| Vận hành            | Health/readiness, chạy nhắc học đến hạn cho nhiều người dùng, hết hạn lịch mentor, dọn học liệu, sao lưu AES-256-GCM cả dữ liệu và bản sao tệp, xem trước/khôi phục toàn bộ chỉ cho chủ nền tảng; xuất/nhập gói đầy đủ .mohoc để giữ riêng |
 
 Có sẵn 6 khóa mẫu, 18 bài đọc và quiz mẫu. Không tự tạo mentor giả hoặc kết quả lab giả. Thời lượng học hiển thị là thời lượng bài/phiên đã khai báo, không phải thời gian xem thực tế. Hoàn tất phiên trên lịch không tự đánh dấu hoàn thành bài học.
 
 ## Mã nguồn
 
-| Tệp | Vai trò |
-| --- | --- |
-| `app/page.tsx` | Điều hướng, dashboard, học tập, biên soạn và quản trị |
-| `app/features-client.tsx`, `lib/features.ts` | Ngân hàng, báo cáo, CSV, danh mục, cấu trúc nháp, khôi phục học liệu |
-| `app/learning-client.tsx`, `lib/learning-services.ts`, `lib/planning.ts` | Kế hoạch, múi giờ, thông báo, cộng đồng |
-| `app/advanced-client.tsx`, `lib/advanced-services.ts` | Nhiều quiz, tài khoản, mentor, tra cứu |
-| `app/auth-client.tsx`, `lib/auth-services.ts` | Tài khoản riêng, mật khẩu, phiên, duyệt và mã khôi phục |
-| `app/marketplace-client.tsx`, `lib/marketplace.ts` | Ví VND, mua khóa học, hàng chờ duyệt, nhật ký |
-| `app/commerce-client.tsx`, `lib/commerce-services.ts` | Chứng nhận và đặt giá khóa học |
-| `app/social-client.tsx`, `lib/social-services.ts` | Tin nhắn, tệp cách ly, scanner và duyệt thủ công |
-| `app/reminder-client.tsx`, `lib/reminder-services.ts`, `lib/web-push.ts` | Nhắc thiết bị, Web Push/VAPID, outbox và xuất lịch RFC 5545 |
-| `public/mo-hoc-sw.js`, `public/manifest.webmanifest` | Hiển thị thông báo chung và thêm ứng dụng vào màn hình chính; không cache API riêng tư |
-| `app/dialog.tsx` | Dialog dùng chung, bàn phím và focus |
-| `app/quiz-client.tsx` | Soạn câu hỏi và xem kết quả dùng chung |
-| `app/lab-client.tsx`, `lib/lab-services.ts` | Lab Python và adapter dịch vụ thực thi |
-| `app/tutor-client.tsx`, `lib/tutor-services.ts`, `lib/tutor-ai.ts` | Hội thoại theo khóa, tra cứu nguồn và kết nối Workers AI |
-| `lib/operations.ts`, `app/mcp/route.ts` | Backup/restore, tác vụ vận hành và MCP có phân quyền |
-| `app/api/[...path]/route.ts` | API, danh tính, kiểm tra quyền, các dịch vụ cốt lõi |
-| `db/schema.ts`, `drizzle/` | Schema và migration nối tiếp |
-| `tests/` | Kiểm thử API với SQLite/R2 adapter và dịch vụ chạy mã giả lập |
-| `docs/OPERATIONS.md` | Cấu hình, sao lưu/khôi phục, nhắc nền và giới hạn vận hành |
-| `docs/ACCEPTANCE.md` | Kịch bản nghiệm thu theo vai trò |
+| Tệp                                                                      | Vai trò                                                                                |
+| ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
+| `app/page.tsx`                                                           | Điều hướng, dashboard, học tập, biên soạn và quản trị                                  |
+| `app/features-client.tsx`, `lib/features.ts`                             | Ngân hàng, báo cáo, CSV, danh mục, cấu trúc nháp, khôi phục học liệu                   |
+| `app/learning-client.tsx`, `lib/learning-services.ts`, `lib/planning.ts` | Kế hoạch, múi giờ, thông báo, cộng đồng                                                |
+| `app/advanced-client.tsx`, `lib/advanced-services.ts`                    | Nhiều quiz, tài khoản, mentor, tra cứu                                                 |
+| `app/auth-client.tsx`, `lib/auth-services.ts`                            | Tài khoản riêng, mật khẩu, phiên, duyệt và mã khôi phục                                |
+| `app/marketplace-client.tsx`, `lib/marketplace.ts`                       | Ví VND, mua khóa học, hàng chờ duyệt, nhật ký                                          |
+| `app/commerce-client.tsx`, `lib/commerce-services.ts`                    | Chứng nhận và đặt giá khóa học                                                         |
+| `app/social-client.tsx`, `lib/social-services.ts`                        | Tin nhắn, tệp cách ly, scanner và duyệt thủ công                                       |
+| `app/reminder-client.tsx`, `lib/reminder-services.ts`, `lib/web-push.ts` | Nhắc thiết bị, Web Push/VAPID, outbox và xuất lịch RFC 5545                            |
+| `public/mo-hoc-sw.js`, `public/manifest.webmanifest`                     | Hiển thị thông báo chung và thêm ứng dụng vào màn hình chính; không cache API riêng tư |
+| `app/dialog.tsx`                                                         | Dialog dùng chung, bàn phím và focus                                                   |
+| `app/quiz-client.tsx`                                                    | Soạn câu hỏi và xem kết quả dùng chung                                                 |
+| `app/lab-client.tsx`, `lib/lab-services.ts`                              | Lab Python và adapter dịch vụ thực thi                                                 |
+| `app/tutor-client.tsx`, `lib/tutor-services.ts`, `lib/tutor-ai.ts`       | Hội thoại theo khóa, tra cứu nguồn và kết nối Workers AI                               |
+| `lib/operations.ts`, `app/mcp/route.ts`                                  | Backup/restore, tác vụ vận hành và MCP có phân quyền                                   |
+| `app/api/[...path]/route.ts`                                             | API, danh tính, kiểm tra quyền, các dịch vụ cốt lõi                                    |
+| `db/schema.ts`, `drizzle/`                                               | Schema và migration nối tiếp                                                           |
+| `tests/`                                                                 | Kiểm thử API với SQLite/R2 adapter và dịch vụ chạy mã giả lập                          |
+| `docs/OPERATIONS.md`                                                     | Cấu hình, sao lưu/khôi phục, nhắc nền và giới hạn vận hành                             |
+| `docs/ACCEPTANCE.md`                                                     | Kịch bản nghiệm thu theo vai trò                                                       |
 
 ## Chạy trên máy cá nhân
 

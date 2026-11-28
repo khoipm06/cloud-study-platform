@@ -33,12 +33,8 @@
           "name": "active_attempts_user_id_members_id_fk",
           "tableFrom": "active_attempts",
           "tableTo": "members",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -46,12 +42,8 @@
           "name": "active_attempts_course_id_courses_id_fk",
           "tableFrom": "active_attempts",
           "tableTo": "courses",
-          "columnsFrom": [
-            "course_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["course_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -59,12 +51,8 @@
           "name": "active_attempts_attempt_id_attempts_id_fk",
           "tableFrom": "active_attempts",
           "tableTo": "attempts",
-          "columnsFrom": [
-            "attempt_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["attempt_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -72,10 +60,7 @@
       "compositePrimaryKeys": {
         "active_attempts_user_id_course_id_pk": {
           "name": "active_attempts_user_id_course_id_pk",
-          "columns": [
-            "user_id",
-            "course_id"
-          ]
+          "columns": ["user_id", "course_id"]
         }
       },
       "uniqueConstraints": {},
@@ -163,12 +148,8 @@
           "name": "attempts_user_id_members_id_fk",
           "tableFrom": "attempts",
           "tableTo": "members",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -176,12 +157,8 @@
           "name": "attempts_course_id_courses_id_fk",
           "tableFrom": "attempts",
           "tableTo": "courses",
-          "columnsFrom": [
-            "course_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["course_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -309,12 +286,8 @@
           "name": "auth_accounts_user_id_members_id_fk",
           "tableFrom": "auth_accounts",
           "tableTo": "members",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -324,9 +297,7 @@
         "auth_accounts_email_unique": {
           "name": "auth_accounts_email_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "email"
-          ]
+          "columns": ["email"]
         }
       },
       "policies": {},
@@ -362,12 +333,8 @@
           "name": "auth_email_verifications_user_id_auth_accounts_user_id_fk",
           "tableFrom": "auth_email_verifications",
           "tableTo": "auth_accounts",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "user_id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["user_id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -466,12 +433,8 @@
           "name": "auth_sessions_user_id_auth_accounts_user_id_fk",
           "tableFrom": "auth_sessions",
           "tableTo": "auth_accounts",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "user_id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["user_id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -603,9 +566,7 @@
         "categories_normalized_unique": {
           "name": "categories_normalized_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "normalized"
-          ]
+          "columns": ["normalized"]
         }
       },
       "policies": {},
@@ -719,12 +680,8 @@
           "name": "certificates_user_id_members_id_fk",
           "tableFrom": "certificates",
           "tableTo": "members",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -732,12 +689,8 @@
           "name": "certificates_course_id_courses_id_fk",
           "tableFrom": "certificates",
           "tableTo": "courses",
-          "columnsFrom": [
-            "course_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["course_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -880,12 +833,8 @@
           "name": "community_files_course_id_courses_id_fk",
           "tableFrom": "community_files",
           "tableTo": "courses",
-          "columnsFrom": [
-            "course_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["course_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -893,12 +842,8 @@
           "name": "community_files_owner_id_members_id_fk",
           "tableFrom": "community_files",
           "tableTo": "members",
-          "columnsFrom": [
-            "owner_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["owner_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -906,12 +851,8 @@
           "name": "community_files_post_id_discussion_posts_id_fk",
           "tableFrom": "community_files",
           "tableTo": "discussion_posts",
-          "columnsFrom": [
-            "post_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["post_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -919,12 +860,8 @@
           "name": "community_files_message_id_direct_messages_id_fk",
           "tableFrom": "community_files",
           "tableTo": "direct_messages",
-          "columnsFrom": [
-            "message_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["message_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -964,12 +901,8 @@
           "name": "completions_user_id_members_id_fk",
           "tableFrom": "completions",
           "tableTo": "members",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -977,12 +910,8 @@
           "name": "completions_lesson_id_lessons_id_fk",
           "tableFrom": "completions",
           "tableTo": "lessons",
-          "columnsFrom": [
-            "lesson_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["lesson_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -990,10 +919,7 @@
       "compositePrimaryKeys": {
         "completions_user_id_lesson_id_pk": {
           "name": "completions_user_id_lesson_id_pk",
-          "columns": [
-            "user_id",
-            "lesson_id"
-          ]
+          "columns": ["user_id", "lesson_id"]
         }
       },
       "uniqueConstraints": {},
@@ -1030,12 +956,8 @@
           "name": "conversation_blocks_user_id_members_id_fk",
           "tableFrom": "conversation_blocks",
           "tableTo": "members",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1043,12 +965,8 @@
           "name": "conversation_blocks_blocked_user_id_members_id_fk",
           "tableFrom": "conversation_blocks",
           "tableTo": "members",
-          "columnsFrom": [
-            "blocked_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["blocked_user_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1056,10 +974,7 @@
       "compositePrimaryKeys": {
         "conversation_blocks_user_id_blocked_user_id_pk": {
           "name": "conversation_blocks_user_id_blocked_user_id_pk",
-          "columns": [
-            "user_id",
-            "blocked_user_id"
-          ]
+          "columns": ["user_id", "blocked_user_id"]
         }
       },
       "uniqueConstraints": {},
@@ -1142,12 +1057,8 @@
           "name": "conversations_course_id_courses_id_fk",
           "tableFrom": "conversations",
           "tableTo": "courses",
-          "columnsFrom": [
-            "course_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["course_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1155,12 +1066,8 @@
           "name": "conversations_participant_a_members_id_fk",
           "tableFrom": "conversations",
           "tableTo": "members",
-          "columnsFrom": [
-            "participant_a"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["participant_a"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1168,12 +1075,8 @@
           "name": "conversations_participant_b_members_id_fk",
           "tableFrom": "conversations",
           "tableTo": "members",
-          "columnsFrom": [
-            "participant_b"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["participant_b"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1269,12 +1172,8 @@
           "name": "course_quizzes_course_id_courses_id_fk",
           "tableFrom": "course_quizzes",
           "tableTo": "courses",
-          "columnsFrom": [
-            "course_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["course_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1388,12 +1287,8 @@
           "name": "course_review_events_owner_id_members_id_fk",
           "tableFrom": "course_review_events",
           "tableTo": "members",
-          "columnsFrom": [
-            "owner_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["owner_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1401,12 +1296,8 @@
           "name": "course_review_events_actor_id_members_id_fk",
           "tableFrom": "course_review_events",
           "tableTo": "members",
-          "columnsFrom": [
-            "actor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["actor_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1523,12 +1414,8 @@
           "name": "courses_owner_id_members_id_fk",
           "tableFrom": "courses",
           "tableTo": "members",
-          "columnsFrom": [
-            "owner_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["owner_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1622,12 +1509,8 @@
           "name": "direct_messages_conversation_id_conversations_id_fk",
           "tableFrom": "direct_messages",
           "tableTo": "conversations",
-          "columnsFrom": [
-            "conversation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["conversation_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1635,12 +1518,8 @@
           "name": "direct_messages_sender_id_members_id_fk",
           "tableFrom": "direct_messages",
           "tableTo": "members",
-          "columnsFrom": [
-            "sender_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["sender_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1762,12 +1641,8 @@
           "name": "discussion_comments_post_id_discussion_posts_id_fk",
           "tableFrom": "discussion_comments",
           "tableTo": "discussion_posts",
-          "columnsFrom": [
-            "post_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["post_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1775,12 +1650,8 @@
           "name": "discussion_comments_user_id_members_id_fk",
           "tableFrom": "discussion_comments",
           "tableTo": "members",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1908,12 +1779,8 @@
           "name": "discussion_posts_course_id_courses_id_fk",
           "tableFrom": "discussion_posts",
           "tableTo": "courses",
-          "columnsFrom": [
-            "course_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["course_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1921,12 +1788,8 @@
           "name": "discussion_posts_user_id_members_id_fk",
           "tableFrom": "discussion_posts",
           "tableTo": "members",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -2072,12 +1935,8 @@
           "name": "discussion_reports_user_id_members_id_fk",
           "tableFrom": "discussion_reports",
           "tableTo": "members",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2085,12 +1944,8 @@
           "name": "discussion_reports_course_id_courses_id_fk",
           "tableFrom": "discussion_reports",
           "tableTo": "courses",
-          "columnsFrom": [
-            "course_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["course_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2098,12 +1953,8 @@
           "name": "discussion_reports_reviewer_id_members_id_fk",
           "tableFrom": "discussion_reports",
           "tableTo": "members",
-          "columnsFrom": [
-            "reviewer_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["reviewer_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -2210,12 +2061,8 @@
           "name": "email_tokens_user_id_auth_accounts_user_id_fk",
           "tableFrom": "email_tokens",
           "tableTo": "auth_accounts",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "user_id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["user_id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -2278,12 +2125,8 @@
           "name": "enrollments_last_lesson_id_lessons_id_fk",
           "tableFrom": "enrollments",
           "tableTo": "lessons",
-          "columnsFrom": [
-            "last_lesson_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["last_lesson_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2291,12 +2134,8 @@
           "name": "enrollments_user_id_members_id_fk",
           "tableFrom": "enrollments",
           "tableTo": "members",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2304,12 +2143,8 @@
           "name": "enrollments_course_id_courses_id_fk",
           "tableFrom": "enrollments",
           "tableTo": "courses",
-          "columnsFrom": [
-            "course_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["course_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -2317,10 +2152,7 @@
       "compositePrimaryKeys": {
         "enrollments_user_id_course_id_pk": {
           "name": "enrollments_user_id_course_id_pk",
-          "columns": [
-            "user_id",
-            "course_id"
-          ]
+          "columns": ["user_id", "course_id"]
         }
       },
       "uniqueConstraints": {},
@@ -2417,12 +2249,8 @@
           "name": "lab_exercises_course_id_courses_id_fk",
           "tableFrom": "lab_exercises",
           "tableTo": "courses",
-          "columnsFrom": [
-            "course_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["course_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -2589,12 +2417,8 @@
           "name": "lab_runs_lab_id_lab_exercises_id_fk",
           "tableFrom": "lab_runs",
           "tableTo": "lab_exercises",
-          "columnsFrom": [
-            "lab_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["lab_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2602,12 +2426,8 @@
           "name": "lab_runs_course_id_courses_id_fk",
           "tableFrom": "lab_runs",
           "tableTo": "courses",
-          "columnsFrom": [
-            "course_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["course_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2615,12 +2435,8 @@
           "name": "lab_runs_user_id_members_id_fk",
           "tableFrom": "lab_runs",
           "tableTo": "members",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -2732,12 +2548,8 @@
           "name": "learning_goals_user_id_members_id_fk",
           "tableFrom": "learning_goals",
           "tableTo": "members",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2745,12 +2557,8 @@
           "name": "learning_goals_course_id_courses_id_fk",
           "tableFrom": "learning_goals",
           "tableTo": "courses",
-          "columnsFrom": [
-            "course_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["course_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -2885,12 +2693,8 @@
           "name": "learning_notifications_user_id_members_id_fk",
           "tableFrom": "learning_notifications",
           "tableTo": "members",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2898,12 +2702,8 @@
           "name": "learning_notifications_course_id_courses_id_fk",
           "tableFrom": "learning_notifications",
           "tableTo": "courses",
-          "columnsFrom": [
-            "course_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["course_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2911,12 +2711,8 @@
           "name": "learning_notifications_session_id_study_sessions_id_fk",
           "tableFrom": "learning_notifications",
           "tableTo": "study_sessions",
-          "columnsFrom": [
-            "session_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["session_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2924,12 +2720,8 @@
           "name": "learning_notifications_post_id_discussion_posts_id_fk",
           "tableFrom": "learning_notifications",
           "tableTo": "discussion_posts",
-          "columnsFrom": [
-            "post_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["post_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2937,12 +2729,8 @@
           "name": "learning_notifications_comment_id_discussion_comments_id_fk",
           "tableFrom": "learning_notifications",
           "tableTo": "discussion_comments",
-          "columnsFrom": [
-            "comment_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["comment_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -2952,9 +2740,7 @@
         "learning_notifications_dedupe_key_unique": {
           "name": "learning_notifications_dedupe_key_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "dedupe_key"
-          ]
+          "columns": ["dedupe_key"]
         }
       },
       "policies": {},
@@ -2999,12 +2785,8 @@
           "name": "learning_preferences_user_id_members_id_fk",
           "tableFrom": "learning_preferences",
           "tableTo": "members",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -3112,12 +2894,8 @@
           "name": "lessons_course_id_courses_id_fk",
           "tableFrom": "lessons",
           "tableTo": "courses",
-          "columnsFrom": [
-            "course_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["course_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -3201,12 +2979,8 @@
           "name": "materials_lesson_id_lessons_id_fk",
           "tableFrom": "materials",
           "tableTo": "lessons",
-          "columnsFrom": [
-            "lesson_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["lesson_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -3448,12 +3222,8 @@
           "name": "mentor_bookings_slot_id_mentor_slots_id_fk",
           "tableFrom": "mentor_bookings",
           "tableTo": "mentor_slots",
-          "columnsFrom": [
-            "slot_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["slot_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -3461,12 +3231,8 @@
           "name": "mentor_bookings_mentor_id_members_id_fk",
           "tableFrom": "mentor_bookings",
           "tableTo": "members",
-          "columnsFrom": [
-            "mentor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["mentor_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -3474,12 +3240,8 @@
           "name": "mentor_bookings_student_id_members_id_fk",
           "tableFrom": "mentor_bookings",
           "tableTo": "members",
-          "columnsFrom": [
-            "student_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["student_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -3537,12 +3299,8 @@
           "name": "mentor_feedback_booking_id_mentor_bookings_id_fk",
           "tableFrom": "mentor_feedback",
           "tableTo": "mentor_bookings",
-          "columnsFrom": [
-            "booking_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["booking_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -3550,12 +3308,8 @@
           "name": "mentor_feedback_student_id_members_id_fk",
           "tableFrom": "mentor_feedback",
           "tableTo": "members",
-          "columnsFrom": [
-            "student_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["student_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -3563,12 +3317,8 @@
           "name": "mentor_feedback_mentor_id_members_id_fk",
           "tableFrom": "mentor_feedback",
           "tableTo": "members",
-          "columnsFrom": [
-            "mentor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["mentor_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -3640,12 +3390,8 @@
           "name": "mentor_profiles_user_id_members_id_fk",
           "tableFrom": "mentor_profiles",
           "tableTo": "members",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -3739,12 +3485,8 @@
           "name": "mentor_slots_mentor_id_members_id_fk",
           "tableFrom": "mentor_slots",
           "tableTo": "members",
-          "columnsFrom": [
-            "mentor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["mentor_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -3891,12 +3633,8 @@
           "name": "named_quiz_attempts_quiz_id_course_quizzes_id_fk",
           "tableFrom": "named_quiz_attempts",
           "tableTo": "course_quizzes",
-          "columnsFrom": [
-            "quiz_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["quiz_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -3904,12 +3642,8 @@
           "name": "named_quiz_attempts_course_id_courses_id_fk",
           "tableFrom": "named_quiz_attempts",
           "tableTo": "courses",
-          "columnsFrom": [
-            "course_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["course_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -3917,12 +3651,8 @@
           "name": "named_quiz_attempts_user_id_members_id_fk",
           "tableFrom": "named_quiz_attempts",
           "tableTo": "members",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -3968,12 +3698,8 @@
           "name": "named_quiz_revisions_quiz_id_course_quizzes_id_fk",
           "tableFrom": "named_quiz_revisions",
           "tableTo": "course_quizzes",
-          "columnsFrom": [
-            "quiz_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["quiz_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -3981,10 +3707,7 @@
       "compositePrimaryKeys": {
         "named_quiz_revisions_quiz_id_revision_pk": {
           "name": "named_quiz_revisions_quiz_id_revision_pk",
-          "columns": [
-            "quiz_id",
-            "revision"
-          ]
+          "columns": ["quiz_id", "revision"]
         }
       },
       "uniqueConstraints": {},
@@ -4027,12 +3750,8 @@
           "name": "notes_user_id_members_id_fk",
           "tableFrom": "notes",
           "tableTo": "members",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -4040,12 +3759,8 @@
           "name": "notes_lesson_id_lessons_id_fk",
           "tableFrom": "notes",
           "tableTo": "lessons",
-          "columnsFrom": [
-            "lesson_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["lesson_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -4053,10 +3768,7 @@
       "compositePrimaryKeys": {
         "notes_user_id_lesson_id_pk": {
           "name": "notes_user_id_lesson_id_pk",
-          "columns": [
-            "user_id",
-            "lesson_id"
-          ]
+          "columns": ["user_id", "lesson_id"]
         }
       },
       "uniqueConstraints": {},
@@ -4268,12 +3980,8 @@
           "name": "payment_orders_user_id_members_id_fk",
           "tableFrom": "payment_orders",
           "tableTo": "members",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -4281,12 +3989,8 @@
           "name": "payment_orders_course_id_courses_id_fk",
           "tableFrom": "payment_orders",
           "tableTo": "courses",
-          "columnsFrom": [
-            "course_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["course_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -4368,12 +4072,8 @@
           "name": "push_deliveries_notification_id_learning_notifications_id_fk",
           "tableFrom": "push_deliveries",
           "tableTo": "learning_notifications",
-          "columnsFrom": [
-            "notification_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["notification_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -4381,12 +4081,8 @@
           "name": "push_deliveries_subscription_id_push_subscriptions_id_fk",
           "tableFrom": "push_deliveries",
           "tableTo": "push_subscriptions",
-          "columnsFrom": [
-            "subscription_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["subscription_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -4394,10 +4090,7 @@
       "compositePrimaryKeys": {
         "push_deliveries_notification_id_subscription_id_pk": {
           "name": "push_deliveries_notification_id_subscription_id_pk",
-          "columns": [
-            "notification_id",
-            "subscription_id"
-          ]
+          "columns": ["notification_id", "subscription_id"]
         }
       },
       "uniqueConstraints": {},
@@ -4492,12 +4185,8 @@
           "name": "push_subscriptions_user_id_members_id_fk",
           "tableFrom": "push_subscriptions",
           "tableTo": "members",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -4507,9 +4196,7 @@
         "push_subscriptions_endpoint_unique": {
           "name": "push_subscriptions_endpoint_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "endpoint"
-          ]
+          "columns": ["endpoint"]
         }
       },
       "policies": {},
@@ -4565,12 +4252,8 @@
           "name": "question_bank_course_id_courses_id_fk",
           "tableFrom": "question_bank",
           "tableTo": "courses",
-          "columnsFrom": [
-            "course_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["course_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -4578,10 +4261,7 @@
       "compositePrimaryKeys": {
         "question_bank_course_id_id_pk": {
           "name": "question_bank_course_id_id_pk",
-          "columns": [
-            "course_id",
-            "id"
-          ]
+          "columns": ["course_id", "id"]
         }
       },
       "uniqueConstraints": {},
@@ -4624,12 +4304,8 @@
           "name": "quiz_revisions_course_id_courses_id_fk",
           "tableFrom": "quiz_revisions",
           "tableTo": "courses",
-          "columnsFrom": [
-            "course_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["course_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -4637,10 +4313,7 @@
       "compositePrimaryKeys": {
         "quiz_revisions_course_id_revision_pk": {
           "name": "quiz_revisions_course_id_revision_pk",
-          "columns": [
-            "course_id",
-            "revision"
-          ]
+          "columns": ["course_id", "revision"]
         }
       },
       "uniqueConstraints": {},
@@ -4677,12 +4350,8 @@
           "name": "auth_recovery_codes_user_id_auth_accounts_user_id_fk",
           "tableFrom": "auth_recovery_codes",
           "tableTo": "auth_accounts",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "user_id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["user_id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -4690,10 +4359,7 @@
       "compositePrimaryKeys": {
         "auth_recovery_codes_user_id_code_hash_pk": {
           "name": "auth_recovery_codes_user_id_code_hash_pk",
-          "columns": [
-            "user_id",
-            "code_hash"
-          ]
+          "columns": ["user_id", "code_hash"]
         }
       },
       "uniqueConstraints": {},
@@ -4749,12 +4415,8 @@
           "name": "restore_previews_user_id_members_id_fk",
           "tableFrom": "restore_previews",
           "tableTo": "members",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -4762,12 +4424,8 @@
           "name": "restore_previews_backup_id_backups_id_fk",
           "tableFrom": "restore_previews",
           "tableTo": "backups",
-          "columnsFrom": [
-            "backup_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["backup_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -4981,12 +4639,8 @@
           "name": "study_sessions_user_id_members_id_fk",
           "tableFrom": "study_sessions",
           "tableTo": "members",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -4994,12 +4648,8 @@
           "name": "study_sessions_goal_id_learning_goals_id_fk",
           "tableFrom": "study_sessions",
           "tableTo": "learning_goals",
-          "columnsFrom": [
-            "goal_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["goal_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -5007,12 +4657,8 @@
           "name": "study_sessions_course_id_courses_id_fk",
           "tableFrom": "study_sessions",
           "tableTo": "courses",
-          "columnsFrom": [
-            "course_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["course_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -5020,12 +4666,8 @@
           "name": "study_sessions_lesson_id_lessons_id_fk",
           "tableFrom": "study_sessions",
           "tableTo": "lessons",
-          "columnsFrom": [
-            "lesson_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["lesson_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -5225,12 +4867,8 @@
           "name": "tutor_messages_thread_id_tutor_threads_id_fk",
           "tableFrom": "tutor_messages",
           "tableTo": "tutor_threads",
-          "columnsFrom": [
-            "thread_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["thread_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -5323,12 +4961,8 @@
           "name": "tutor_threads_user_id_members_id_fk",
           "tableFrom": "tutor_threads",
           "tableTo": "members",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -5336,12 +4970,8 @@
           "name": "tutor_threads_course_id_courses_id_fk",
           "tableFrom": "tutor_threads",
           "tableTo": "courses",
-          "columnsFrom": [
-            "course_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["course_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -5499,12 +5129,8 @@
           "name": "wallet_transactions_from_user_id_members_id_fk",
           "tableFrom": "wallet_transactions",
           "tableTo": "members",
-          "columnsFrom": [
-            "from_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["from_user_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -5512,12 +5138,8 @@
           "name": "wallet_transactions_to_user_id_members_id_fk",
           "tableFrom": "wallet_transactions",
           "tableTo": "members",
-          "columnsFrom": [
-            "to_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["to_user_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -5525,12 +5147,8 @@
           "name": "wallet_transactions_course_id_courses_id_fk",
           "tableFrom": "wallet_transactions",
           "tableTo": "courses",
-          "columnsFrom": [
-            "course_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["course_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -5538,12 +5156,8 @@
           "name": "wallet_transactions_actor_id_members_id_fk",
           "tableFrom": "wallet_transactions",
           "tableTo": "members",
-          "columnsFrom": [
-            "actor_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["actor_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -5598,12 +5212,8 @@
           "name": "ai_daily_reservations_user_id_members_id_fk",
           "tableFrom": "ai_daily_reservations",
           "tableTo": "members",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -5611,10 +5221,7 @@
       "compositePrimaryKeys": {
         "ai_daily_reservations_user_id_request_id_pk": {
           "name": "ai_daily_reservations_user_id_request_id_pk",
-          "columns": [
-            "user_id",
-            "request_id"
-          ]
+          "columns": ["user_id", "request_id"]
         }
       },
       "uniqueConstraints": {},
@@ -5711,12 +5318,8 @@
           "name": "ai_quiz_drafts_course_id_courses_id_fk",
           "tableFrom": "ai_quiz_drafts",
           "tableTo": "courses",
-          "columnsFrom": [
-            "course_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["course_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -5724,12 +5327,8 @@
           "name": "ai_quiz_drafts_lesson_id_lessons_id_fk",
           "tableFrom": "ai_quiz_drafts",
           "tableTo": "lessons",
-          "columnsFrom": [
-            "lesson_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["lesson_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -5737,12 +5336,8 @@
           "name": "ai_quiz_drafts_created_by_members_id_fk",
           "tableFrom": "ai_quiz_drafts",
           "tableTo": "members",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["created_by"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -5902,12 +5497,8 @@
           "name": "rag_chunks_course_id_courses_id_fk",
           "tableFrom": "rag_chunks",
           "tableTo": "courses",
-          "columnsFrom": [
-            "course_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["course_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -5915,12 +5506,8 @@
           "name": "rag_chunks_lesson_id_lessons_id_fk",
           "tableFrom": "rag_chunks",
           "tableTo": "lessons",
-          "columnsFrom": [
-            "lesson_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["lesson_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -5928,12 +5515,8 @@
           "name": "rag_chunks_material_id_materials_id_fk",
           "tableFrom": "rag_chunks",
           "tableTo": "materials",
-          "columnsFrom": [
-            "material_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["material_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -5973,12 +5556,8 @@
           "name": "remedial_requests_user_id_members_id_fk",
           "tableFrom": "remedial_requests",
           "tableTo": "members",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -5986,12 +5565,8 @@
           "name": "remedial_requests_session_id_study_sessions_id_fk",
           "tableFrom": "remedial_requests",
           "tableTo": "study_sessions",
-          "columnsFrom": [
-            "session_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["session_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -6114,12 +5689,8 @@
           "name": "upload_intents_user_id_members_id_fk",
           "tableFrom": "upload_intents",
           "tableTo": "members",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -6127,12 +5698,8 @@
           "name": "upload_intents_course_id_courses_id_fk",
           "tableFrom": "upload_intents",
           "tableTo": "courses",
-          "columnsFrom": [
-            "course_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["course_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
