@@ -15,11 +15,22 @@ register_service() {
   register "${family%:*}"
 }
 deploy_service() {
-  local service="$1" task="$2"
+  local service="$1" task="$2" state attempt
   aws ecs update-service --cluster "$CLUSTER" --service "$service" --task-definition "$task" --force-new-deployment > /dev/null
   aws ecs wait services-stable --cluster "$CLUSTER" --services "$service"
-  aws ecs describe-services --cluster "$CLUSTER" --services "$service" --query 'services[0]' |
-    jq -e --arg task "$task" '.taskDefinition == $task and .runningCount == .desiredCount and .runningCount > 0 and .deployments[0].rolloutState == "COMPLETED"' > /dev/null
+  # The waiter can return before ECS updates rolloutState.
+  for ((attempt = 0; attempt < 12; attempt++)); do
+    state="$(aws ecs describe-services --cluster "$CLUSTER" --services "$service" --query 'services[0]')"
+    if jq -e --arg task "$task" '.taskDefinition == $task and .runningCount == .desiredCount and .runningCount > 0 and any(.deployments[]; .status == "PRIMARY" and .taskDefinition == $task and .rolloutState == "COMPLETED")' <<< "$state" > /dev/null; then
+      return
+    fi
+    if ! jq -e --arg task "$task" '.taskDefinition == $task and any(.deployments[]; .status == "PRIMARY" and .taskDefinition == $task and .rolloutState == "IN_PROGRESS")' <<< "$state" > /dev/null; then
+      break
+    fi
+    sleep 5
+  done
+  jq '{serviceName, taskDefinition, runningCount, desiredCount, deployments: [.deployments[] | {taskDefinition,status,rolloutState,rolloutStateReason}]}' <<< "$state" >&2
+  return 1
 }
 
 app_task="$(register_service "$SERVICE")"
