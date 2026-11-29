@@ -100,6 +100,10 @@ jobs:
           context: .
           push: true
           tags: ${{ steps.ecr.outputs.registry }}/${{ vars.ECR_REPOSITORY }}:${{ github.sha }}
+      - name: Verify document conversion in the release image
+        env:
+          IMAGE: ${{ steps.ecr.outputs.registry }}/${{ vars.ECR_REPOSITORY }}:${{ github.sha }}
+        run: docker run --pull=always --rm -i "$IMAGE" /opt/document-tools/bin/python - < tests/document-converter.py
       - name: Register immutable image and run migrations
         env:
           IMAGE: ${{ steps.ecr.outputs.registry }}/${{ vars.ECR_REPOSITORY }}:${{ github.sha }}

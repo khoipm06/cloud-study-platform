@@ -5,10 +5,23 @@ export async function publishStarterCurriculum(db: PostgresDatabase) {
   return db.transaction(async () => {
     const owner = await db
       .prepare(
-        "SELECT id FROM members WHERE blocked=0 AND (id='demo-instructor' AND role='INSTRUCTOR' OR id=(SELECT value FROM settings WHERE key='owner') AND role='ADMIN') ORDER BY CASE WHEN id='demo-instructor' THEN 0 ELSE 1 END LIMIT 1",
+        "SELECT id FROM members WHERE blocked=0 AND role='ADMIN' AND id=(SELECT value FROM settings WHERE key='owner')",
       )
       .first<{ id: string }>();
     if (!owner) return 0;
+
+    await db
+      .prepare(
+        `UPDATE members SET name=CASE id
+           WHEN 'demo-admin' THEN 'Quản trị Mở Học'
+           WHEN 'demo-instructor' THEN 'Ban biên soạn Mở Học'
+           WHEN 'demo-learner' THEN 'Tài khoản khởi tạo'
+         END, version=version+1
+         WHERE (id='demo-admin' AND name='Demo ADMIN')
+            OR (id='demo-instructor' AND name='Demo INSTRUCTOR')
+            OR (id='demo-learner' AND name='Demo LEARNER')`,
+      )
+      .run();
 
     let published = 0;
     for (const course of starterCurriculum) {

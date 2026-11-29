@@ -1,4 +1,4 @@
-# Nghiệm thu MVP 1.7.0
+# Nghiệm thu nền tảng
 
 Dùng tài khoản học viên, giảng viên chủ khóa, mentor và quản trị trên một môi trường thử riêng. Không nhập dữ liệu nhạy cảm. Các kết quả dưới đây là điều kiện cần tự kiểm tra bằng UI; không phải lời khẳng định đã kiểm thử trình duyệt có đăng nhập.
 

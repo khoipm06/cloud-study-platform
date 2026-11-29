@@ -27,7 +27,7 @@ const cjsBanner =
   'import {createRequire} from "node:module"; const require=createRequire(import.meta.url);';
 for (const name of [
   "migrate-postgres",
-  "seed-aws",
+  "provision-owner",
   "publish-curriculum",
   "backfill-embeddings",
   "provision-operations",

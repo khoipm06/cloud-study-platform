@@ -1,4 +1,4 @@
-FROM node:22-alpine AS base
+FROM node:22-bookworm-slim AS base
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN corepack enable && corepack prepare pnpm@11.25.0 --activate
@@ -13,10 +13,19 @@ COPY . .
 ENV APP_RUNTIME=aws
 RUN pnpm build:aws && pnpm exec esbuild scripts/background-worker.mjs --bundle --platform=node --format=esm --outfile=build/background-worker.mjs
 
-FROM node:22-alpine AS runner
+FROM node:22-bookworm-slim AS runner
 WORKDIR /app
 ENV NODE_ENV=production APP_RUNTIME=aws HOSTNAME=0.0.0.0 PORT=3000 NEXT_TELEMETRY_DISABLED=1
-RUN addgroup -S -g 1001 nodejs && adduser -S -u 1001 -G nodejs nextjs
+COPY scripts/document-requirements.txt /tmp/document-requirements.txt
+RUN apt-get -qq update \
+    && apt-get -qq install --no-install-recommends -y ca-certificates wget python3-venv poppler-utils tesseract-ocr tesseract-ocr-eng tesseract-ocr-vie \
+    && python3 -m venv /opt/document-tools \
+    && /opt/document-tools/bin/pip install --no-cache-dir --require-hashes -r /tmp/document-requirements.txt \
+    && find /var/lib/apt/lists -type f -delete \
+    && groupadd --gid 1001 nodejs \
+    && useradd --uid 1001 --gid nodejs --no-create-home nextjs
+ENV DOCUMENT_PYTHON=/opt/document-tools/bin/python
+COPY --chown=nextjs:nodejs scripts/convert-document.py ./scripts/convert-document.py
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 COPY --from=builder --chown=nextjs:nodejs /app/public ./public

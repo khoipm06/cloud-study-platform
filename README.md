@@ -41,5 +41,4 @@ Hướng dẫn thiết lập database, biến môi trường và migration nằm
 - [Hướng dẫn nghiệm thu](docs/ACCEPTANCE.md)
 - [Cấu hình và vận hành](docs/OPERATIONS.md)
 - [Triển khai AWS](docs/AWS-DEPLOYMENT.md)
-- [Demo Lab Python và chatbot](docs/DEMO-CLOUD.md)
 - [Phiên bản 1.6.1](docs/RELEASE-1.6.1.md), [1.6](docs/RELEASE-1.6.md), [1.5](docs/RELEASE-1.5.md)

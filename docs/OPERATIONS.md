@@ -17,7 +17,7 @@
 | `VAPID_PRIVATE_JWK`     | Secret JSON JWK EC/P-256 có d/x/y, chỉ dùng ký Web Push ES256                                                          |
 | `VAPID_SUBJECT`         | URI liên hệ HTTPS hoặc mailto của đơn vị vận hành; website hiện dùng origin HTTPS                                      |
 
-Trên website được bàn giao, khóa backup đã được tạo và lưu ở cấu hình hosting. Bộ source không chứa khóa. Khi triển khai mới, tạo khóa bằng `crypto.randomBytes(32).toString('base64')` trong Node rồi lưu qua công cụ quản lý secret. Giữ khóa trong kho secret do người vận hành kiểm soát. Không đổi hoặc xóa khóa khi còn cần khôi phục backup cũ; bản MVP chưa có nhiều key ID hoặc quy trình rotate khóa. Không có khóa thì không giải mã được bản sao lưu.
+Trên website được bàn giao, khóa backup đã được tạo và lưu ở cấu hình hosting. Bộ source không chứa khóa. Khi triển khai mới, tạo khóa bằng `crypto.randomBytes(32).toString('base64')` trong Node rồi lưu qua công cụ quản lý secret. Giữ khóa trong kho secret do người vận hành kiểm soát. Không đổi hoặc xóa khóa khi còn cần khôi phục backup cũ; quy trình khôi phục sử dụng một khóa. Không có khóa thì không giải mã được bản sao lưu.
 
 ## Sao lưu và khôi phục
 
@@ -49,7 +49,7 @@ Chuẩn bị dịch vụ Judge0 CE riêng có Python 3 (language ID 71), API `/c
 
 Mỗi test gửi giới hạn CPU 2 giây, wall 5 giây, bộ nhớ 64 MiB, stack 32 MiB, tệp 512 KiB, một process và một lần chạy. Dịch vụ thực thi phải thực sự áp dụng giới hạn/cách ly; adapter không thay thế cấu hình bảo mật hay cập nhật của provider. Mỗi lab tối đa 5 test. Hai lượt mới/phút/người, 50 lượt/ngày, một lượt đang chạy/người/lab. Chờ kết quả tối đa 2 phút; poll không nhanh hơn 3 giây. Test ẩn không trả input, expected output, stdout hoặc stderr cho người học. Lịch sử mã/kết quả chỉ chủ lượt đọc được.
 
-Các luồng lỗi/kết quả và payload provider đã kiểm thử bằng giả lập. Dùng [hướng dẫn demo](DEMO-CLOUD.md) để chạy thử trên máy của lớp và xác nhận Python 3 trước khi kết nối website. [Tài liệu API Judge0 CE](https://ce.judge0.com/docs).
+Các luồng lỗi/kết quả và payload provider đã kiểm thử bằng giả lập. Kiểm tra một lượt chạy Python 3 có xác thực trên Judge0 trước khi kết nối website. [Tài liệu API Judge0 CE](https://ce.judge0.com/docs).
 
 ## Kết nối trợ lý AI
 

@@ -265,11 +265,11 @@ export const seedCourses = [
       ),
       lesson(
         "Slide hỗ trợ lời nói",
-        "Một ý chính trên một slide\nTiêu đề nên mang thông điệp, chẳng hạn “Người học tiếp tục đúng bài đang học”, thay vì chỉ ghi “Chức năng”.\n\nGiảm tải đọc\nƯu tiên hình minh họa liên quan, cỡ chữ đọc được và khoảng trắng. Đừng buộc người nghe vừa đọc một đoạn dài vừa nghe một đoạn khác.\n\nDùng bằng chứng\nMột ảnh luồng demo hoặc số đo có nguồn tốt hơn lời khẳng định chung. Phân biệt kế hoạch với kết quả đã làm.\n\nThực hành\nRút một slide 100 từ thành một tiêu đề thông điệp và ba ý ngắn.",
+        "Một ý chính trên một slide\nTiêu đề nên mang thông điệp, chẳng hạn “Người học tiếp tục đúng bài đang học”, thay vì chỉ ghi “Chức năng”.\n\nGiảm tải đọc\nƯu tiên hình minh họa liên quan, cỡ chữ đọc được và khoảng trắng. Đừng buộc người nghe vừa đọc một đoạn dài vừa nghe một đoạn khác.\n\nDùng bằng chứng\nMột ảnh chụp luồng sử dụng hoặc số đo có nguồn tốt hơn lời khẳng định chung. Phân biệt kế hoạch với kết quả đã làm.\n\nThực hành\nRút một slide 100 từ thành một tiêu đề thông điệp và ba ý ngắn.",
       ),
       lesson(
         "Luyện tập và xử lý câu hỏi",
-        "Luyện theo thời lượng thật\nChạy thử toàn bài với đồng hồ. Để khoảng trống cho chuyển cảnh và câu hỏi.\n\nChuẩn bị demo\nDùng dữ liệu mẫu, kiểm tra kết nối và có ảnh dự phòng. Không đưa thông tin bí mật lên màn hình.\n\nKhi chưa biết\nNhắc lại câu hỏi để xác nhận, nói rõ điều đã kiểm chứng và điều cần tìm hiểu. Không đoán thành kết luận.\n\nThực hành\nNhờ một người nghe đặt ba câu hỏi. Ghi lại câu chưa trả lời rõ và bổ sung bằng chứng.",
+        "Luyện theo thời lượng thật\nChạy thử toàn bài với đồng hồ. Để khoảng trống cho chuyển cảnh và câu hỏi.\n\nChuẩn bị phần trình bày\nDùng dữ liệu mẫu, kiểm tra kết nối và có ảnh dự phòng. Không đưa thông tin bí mật lên màn hình.\n\nKhi chưa biết\nNhắc lại câu hỏi để xác nhận, nói rõ điều đã kiểm chứng và điều cần tìm hiểu. Không đoán thành kết luận.\n\nThực hành\nNhờ một người nghe đặt ba câu hỏi. Ghi lại câu chưa trả lời rõ và bổ sung bằng chứng.",
       ),
     ],
     quiz: [
@@ -283,7 +283,7 @@ export const seedCourses = [
       question(
         "p2",
         "Bằng chứng phù hợp khi bảo vệ đồ án?",
-        ["Kết quả demo và kiểm thử thực tế", "Khẳng định không có nguồn"],
+        ["Kết quả trình bày và kiểm thử thực tế", "Khẳng định không có nguồn"],
         0,
         "Bằng chứng cần gắn với điều đã làm.",
       ),

@@ -1,4 +1,8 @@
-import { readPdfText } from "./pdf-text";
+import {
+  documentExtensions,
+  DocumentConverterBusy,
+  readDocumentText,
+} from "./document-text";
 
 type Document = { id: string; name: string; content: string };
 
@@ -40,27 +44,37 @@ export const tutorDocuments = {
   ) {
     const file = form.get("file");
     if (!(file instanceof File) || file.size === 0)
-      return s.fail(422, "Chọn một tệp PDF, TXT hoặc Markdown.");
+      return s.fail(422, "Hãy chọn một tệp.");
     if (file.size > 2 * 1024 * 1024)
       return s.fail(413, "Tài liệu tối đa 2 MB.");
-    const extension = file.name.split(".").at(-1)?.toLowerCase();
-    const bytes = new Uint8Array(await file.arrayBuffer());
+    const extension = file.name.split(".").at(-1)?.toLowerCase() ?? "";
+    if (!documentExtensions.some((supported) => supported === extension))
+      return s.fail(
+        422,
+        "Chọn PDF, TXT, Markdown, DOCX, XLSX, PPTX, PNG, JPEG hoặc WebP.",
+      );
+    const count = await s.one(
+      "SELECT count(*) n FROM tutor_documents WHERE thread_id=?",
+      thread.id,
+    );
+    if (count.n >= 5)
+      return s.fail(409, "Mỗi cuộc trò chuyện chứa tối đa 5 tài liệu.");
     let content: string;
     try {
-      if (
-        extension === "pdf" &&
-        new TextDecoder().decode(bytes.subarray(0, 5)) === "%PDF-"
-      ) {
-        content = await readPdfText(bytes);
-      } else if (extension === "txt" || extension === "md") {
-        content = new TextDecoder("utf-8", { fatal: true })
-          .decode(bytes)
-          .trim();
-      } else {
-        return s.fail(422, "Chỉ hỗ trợ PDF có văn bản, TXT và Markdown UTF-8.");
-      }
-    } catch {
-      return s.fail(422, "Không đọc được văn bản trong tài liệu.");
+      content = await readDocumentText(
+        extension,
+        new Uint8Array(await file.arrayBuffer()),
+      );
+    } catch (error) {
+      if (error instanceof DocumentConverterBusy)
+        return s.fail(
+          503,
+          "Hệ thống đang đọc tài liệu khác. Hãy thử lại sau vài giây.",
+        );
+      return s.fail(
+        422,
+        "Không đọc được văn bản trong tài liệu. Hãy kiểm tra định dạng và thử lại.",
+      );
     }
     if (
       content.length < 10 ||

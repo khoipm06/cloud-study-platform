@@ -19,7 +19,7 @@
     "db:migrate:aws": "node --import tsx scripts/migrate-postgres.ts",
     "db:generate:aws": "drizzle-kit generate --config drizzle.postgres.config.ts",
     "test:aws": "node --import tsx tests/aws.test.ts",
-    "seed:aws": "node --import tsx scripts/seed-aws.ts",
+    "owner:aws": "node --import tsx scripts/provision-owner.ts",
     "backfill:aws": "node --import tsx scripts/backfill-embeddings.ts"
   },
   "dependencies": {

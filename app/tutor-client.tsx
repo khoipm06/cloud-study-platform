@@ -255,7 +255,7 @@ export function TutorChat({ course }: { course: any }) {
                 <input
                   type="file"
                   name="file"
-                  accept=".pdf,.txt,.md"
+                  accept=".pdf,.txt,.md,.docx,.xlsx,.pptx,.png,.jpg,.jpeg,.webp"
                   disabled={busy}
                   aria-describedby={"tutor-file-help-" + course.id}
                   onChange={(event) => {
@@ -266,8 +266,7 @@ export function TutorChat({ course }: { course: any }) {
                 />
               </label>
               <span className="form-help" id={"tutor-file-help-" + course.id}>
-                PDF có văn bản, TXT hoặc Markdown · tối đa 2 MB mỗi tệp. AI chỉ
-                nhận các đoạn liên quan đến câu hỏi.
+                PDF, Word, Excel, PowerPoint, ảnh, TXT hoặc Markdown · tối đa 2 MB mỗi tệp. AI nhận các đoạn liên quan đến câu hỏi.
               </span>
               {data?.documents?.map(
                 (document: { id: string; name: string }) => (
