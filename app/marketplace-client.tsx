@@ -1,5 +1,6 @@
 "use client";
 
+import { WalletTopups } from "./account-options";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowUpRight,
@@ -176,6 +177,7 @@ export function MarketLog({
   user: User | null;
 }) {
   const [page, setPage] = useState(1);
+  const [revision, setRevision] = useState(0);
   const { data, error, reload } = useMarketData<
     Page<LogEvent> & Partial<WalletSummary>
   >(user ? mode + "?page=" + page : null);
@@ -213,7 +215,13 @@ export function MarketLog({
               : "Theo dõi hoạt động học tập, người tham gia, giao dịch ví và quyết định duyệt khóa học."}
           </p>
         </div>
-        <button className="btn secondary" onClick={reload}>
+        <button
+          className="btn secondary"
+          onClick={() => {
+            reload();
+            setRevision((value) => value + 1);
+          }}
+        >
           <RefreshCw size={15} /> Làm mới
         </button>
       </div>
@@ -234,11 +242,12 @@ export function MarketLog({
               {data.starting_vnd
                 ? `Mỗi tài khoản nhận ${formatVnd(data.starting_vnd)} khi mở ví lần đầu. `
                 : ""}
-              Quản trị viên có thể cấp thêm VND mô phỏng.
+              Bạn có thể gửi yêu cầu nạp thêm VND mô phỏng.
             </p>
           </div>
         </section>
       )}
+      {wallet && <WalletTopups revision={revision} />}
       <section className="panel section">
         <div className="panel-heading">
           <h2>{wallet ? "Giao dịch trong ví" : "Hoạt động gần đây"}</h2>

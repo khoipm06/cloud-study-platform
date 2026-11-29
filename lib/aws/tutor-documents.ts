@@ -2,6 +2,13 @@ import { readPdfText } from "./pdf-text";
 
 type Document = { id: string; name: string; content: string };
 
+const deleteDocumentTurns = `DELETE FROM tutor_messages messages USING tutor_deletions deletion
+  WHERE deletion.kind='DOCUMENT' AND messages.thread_id=deletion.thread_id AND (
+    EXISTS(SELECT 1 FROM jsonb_array_elements(messages.citations::jsonb) citation WHERE citation->>'document_id'=deletion.id)
+    OR (messages.mode='RAG' AND NOT EXISTS(SELECT 1 FROM tutor_message_sources WHERE message_id=messages.id))
+    OR EXISTS(SELECT 1 FROM tutor_message_sources WHERE message_id=messages.id AND document_ids::jsonb @> jsonb_build_array(deletion.id))
+  )`;
+
 export const tutorDocuments = {
   async list(
     s: any,
@@ -82,6 +89,41 @@ export const tutorDocuments = {
       return s.fail(409, "Mỗi cuộc trò chuyện chứa tối đa 5 tài liệu.");
   },
 
+  restoreCleanup(s: any) {
+    return [
+      s.statement(
+        "DELETE FROM tutor_threads WHERE id IN (SELECT id FROM tutor_deletions WHERE kind='THREAD')",
+      ),
+      s.statement(
+        "DELETE FROM tutor_documents WHERE id IN (SELECT id FROM tutor_deletions WHERE kind='DOCUMENT')",
+      ),
+      s.statement(deleteDocumentTurns),
+    ];
+  },
+
+  async removeThread(
+    s: any,
+    threadId: string,
+    userId: string,
+    version: number,
+  ) {
+    return s.db().transaction(async () => {
+      const result = await s.run(
+        "DELETE FROM tutor_threads WHERE id=? AND user_id=? AND version=?",
+        threadId,
+        userId,
+        version,
+      );
+      if (result.meta.changes)
+        await s.run(
+          "INSERT OR IGNORE INTO tutor_deletions(kind,id,thread_id) VALUES('THREAD',?,?)",
+          threadId,
+          threadId,
+        );
+      return result;
+    });
+  },
+
   async remove(
     s: any,
     thread: { id: string },
@@ -89,6 +131,10 @@ export const tutorDocuments = {
     id: string,
   ) {
     await s.db().transaction(async () => {
+      await s.run(
+        "UPDATE tutor_threads SET version=version+1 WHERE id=?",
+        thread.id,
+      );
       const removed = await s.run(
         "DELETE FROM tutor_documents WHERE id=? AND thread_id=? AND EXISTS(SELECT 1 FROM tutor_threads WHERE id=? AND user_id=?)",
         id,
@@ -97,16 +143,12 @@ export const tutorDocuments = {
         user.id,
       );
       if (!removed.meta.changes) return s.fail(404, "Không tìm thấy tài liệu.");
-      // Answers can quote the deleted document, so remove turns that cite it.
       await s.run(
-        "DELETE FROM tutor_messages WHERE thread_id=? AND EXISTS(SELECT 1 FROM jsonb_array_elements(citations::jsonb) citation WHERE citation->>'document_id'=?)",
-        thread.id,
+        "INSERT OR IGNORE INTO tutor_deletions(kind,id,thread_id) VALUES('DOCUMENT',?,?)",
         id,
-      );
-      await s.run(
-        "UPDATE tutor_threads SET version=version+1 WHERE id=?",
         thread.id,
       );
+      await s.run(`${deleteDocumentTurns} AND deletion.id=?`, id);
     });
   },
 };

@@ -116,6 +116,52 @@ export async function runRelease16Checks({
         reason: "Duyệt tài khoản thử email",
       }),
     );
+    const sent = ok(
+      "request a sign-in link for an approved verified address",
+      await anon("auth-email-login-request", { email }),
+    );
+    const loginToken = mail.at(-1).text.match(/\/email#([a-f0-9]{64})/)?.[1];
+    assert.ok(loginToken);
+    assert.equal(
+      ok(
+        "requesting a link for another address returns the same response",
+        await anon("auth-email-login-request", {
+          email: "unregistered@example.test",
+        }),
+      ).message,
+      sent.message,
+    );
+    ok(
+      "link preview cannot sign in",
+      await request(null, "auth-email-login-confirm"),
+      401,
+    );
+    ok(
+      "email sign-in link requires matching email",
+      await anon("auth-email-login-confirm", {
+        token: loginToken,
+        email: "unregistered@example.test",
+      }),
+      422,
+    );
+    const linked = await anon("auth-email-login-confirm", {
+      token: loginToken,
+      email,
+    });
+    ok("confirm email sign-in link", linked);
+    const linkedCookie = linked.res.headers.get("set-cookie").split(";")[0];
+    const linkSession = ok(
+      "email link opens a learner session",
+      await request(null, "state", undefined, {
+        headers: { Cookie: linkedCookie },
+      }),
+    );
+    assert.equal(linkSession.user.id, user.user_id);
+    ok(
+      "email sign-in link is single use",
+      await anon("auth-email-login-confirm", { token: loginToken, email }),
+      422,
+    );
     let login = await anon("auth-login", { email, password });
     ok("approved verified account can sign in", login);
     const cookie = login.res.headers.get("set-cookie").split(";")[0];
@@ -456,7 +502,7 @@ export async function runRelease16Checks({
     database
       .prepare("SELECT schema_version FROM backups WHERE id=?")
       .get(backup.id).schema_version,
-    4,
+    5,
   );
   ok(
     "learners cannot download full encrypted backup",

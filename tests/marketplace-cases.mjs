@@ -36,7 +36,7 @@ export async function runMarketplaceChecks({ request, ok, database, owner }) {
   );
   assert.equal(opening.user.role, "LEARNER");
   assert.equal(opening.wallet_balance, 500_000);
-  const initialBuyer = ok(
+  let initialBuyer = ok(
     "regular buyer receives a starting balance",
     await request(buyer, "state"),
   ).wallet_balance;
@@ -65,6 +65,82 @@ export async function runMarketplaceChecks({ request, ok, database, owner }) {
       .get(seller.userId).n,
     1,
   );
+
+  const topup = { amount_vnd: 37_000, request_id: crypto.randomUUID() };
+  const opened = ok(
+    "learner requests simulated top-up",
+    await request(buyer, "wallet-topups", topup),
+    201,
+  ).row;
+  assert.equal(opened.status, "PENDING");
+  assert.equal(await wallet(buyer), initialBuyer);
+  assert.deepEqual(
+    ok(
+      "retry returns original request",
+      await request(buyer, "wallet-topups", topup),
+    ).row,
+    opened,
+  );
+  ok(
+    "request key cannot change amount",
+    await request(buyer, "wallet-topups", { ...topup, amount_vnd: 1 }),
+    409,
+  );
+  ok(
+    "one pending request per account",
+    await request(buyer, "wallet-topups", {
+      ...topup,
+      request_id: crypto.randomUUID(),
+    }),
+    409,
+  );
+  assert.equal(
+    ok(
+      "wallet top-up history is private",
+      await request(seller, "wallet-topups"),
+    ).rows.length,
+    0,
+  );
+  const approve = { id: opened.id, status: "APPROVED" };
+  ok(
+    "learner cannot approve top-ups",
+    await request(buyer, "admin/wallet-topups", approve),
+    403,
+  );
+  const decisions = await Promise.all([
+    request(owner, "admin/wallet-topups", approve),
+    request(owner, "admin/wallet-topups", approve),
+  ]);
+  decisions.forEach((response) =>
+    ok("admin approval is safe to retry", response),
+  );
+  assert.equal(await wallet(buyer), initialBuyer + topup.amount_vnd);
+  const next = ok(
+    "learner can submit another request",
+    await request(buyer, "wallet-topups", {
+      ...topup,
+      request_id: crypto.randomUUID(),
+    }),
+    201,
+  ).row;
+  ok(
+    "admin can reject with reason",
+    await request(owner, "admin/wallet-topups", {
+      id: next.id,
+      status: "REJECTED",
+      reason: "Yêu cầu trùng với khoản đã cấp.",
+    }),
+  );
+  ok(
+    "rejected request cannot credit wallet",
+    await request(owner, "admin/wallet-topups", {
+      id: next.id,
+      status: "APPROVED",
+    }),
+    409,
+  );
+  assert.equal(await wallet(buyer), initialBuyer + topup.amount_vnd);
+  initialBuyer += topup.amount_vnd;
 
   async function draft(title, price) {
     const course = ok(

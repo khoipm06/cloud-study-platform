@@ -105,6 +105,7 @@ jobs:
           IMAGE: ${{ steps.ecr.outputs.registry }}/${{ vars.ECR_REPOSITORY }}:${{ github.sha }}
           CLUSTER: ${{ vars.ECS_CLUSTER }}
           SERVICE: ${{ vars.ECS_SERVICE }}
+          ADMIN_SERVICE: ${{ vars.ECS_ADMIN_SERVICE }}
           WORKER_FAMILY: ${{ vars.ECS_WORKER_FAMILY }}
           SUBNETS: ${{ vars.ECS_SUBNETS }}
           SECURITY_GROUP: ${{ vars.ECS_SECURITY_GROUP }}

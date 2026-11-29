@@ -106,7 +106,10 @@ resource "aws_cloudfront_origin_request_policy" "all" {
   count = local.use_cloudfront ? 1 : 0
   name  = "${var.name}-all-viewer"
   cookies_config { cookie_behavior = "all" }
-  headers_config { header_behavior = "allViewer" }
+  headers_config {
+    header_behavior = "allViewerAndWhitelistCloudFront"
+    headers { items = ["CloudFront-Viewer-Address"] }
+  }
   query_strings_config { query_string_behavior = "all" }
 }
 resource "aws_cloudfront_cache_policy" "static" {
@@ -228,6 +231,9 @@ resource "aws_apigatewayv2_integration" "app" {
   connection_type        = "VPC_LINK"
   connection_id          = aws_apigatewayv2_vpc_link.app[0].id
   payload_format_version = "1.0"
+  request_parameters = {
+    "overwrite:header.x-mo-hoc-client-ip" = "$context.identity.sourceIp"
+  }
 }
 resource "aws_apigatewayv2_route" "app" {
   count     = local.use_cloudfront ? 0 : 1

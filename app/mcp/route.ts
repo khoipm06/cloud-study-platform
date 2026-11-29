@@ -1,3 +1,4 @@
+import { boundedText, RequestBodyTooLarge } from "../../lib/request-body";
 import { POST as apiPost, GET as apiGet } from "../api/[...path]/route";
 export const dynamic = "force-dynamic";
 const tools = [
@@ -58,8 +59,10 @@ export async function POST(req: Request) {
     return Response.json({ error: "Invalid request origin" }, { status: 403 });
   let body: any;
   try {
-    body = await req.json();
-  } catch {
+    body = JSON.parse(await boundedText(req, 65536));
+  } catch (error) {
+    if (error instanceof RequestBodyTooLarge)
+      return Response.json({ error: error.message }, { status: 413 });
     return Response.json(
       {
         jsonrpc: "2.0",
@@ -69,7 +72,16 @@ export async function POST(req: Request) {
       { status: 400 },
     );
   }
-  const id = body?.id ?? null;
+  if (!body || typeof body !== "object" || Array.isArray(body))
+    return Response.json(
+      {
+        jsonrpc: "2.0",
+        id: null,
+        error: { code: -32600, message: "Invalid request" },
+      },
+      { status: 400 },
+    );
+  const id = body.id ?? null;
   if (body.method === "server/discover")
     return Response.json({
       jsonrpc: "2.0",

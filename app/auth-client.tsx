@@ -2,11 +2,11 @@
 import { useState, useEffect, useRef } from "react";
 import {
   KeyRound,
-  UserPlus,
-  LogIn,
+  Eye,
+  EyeOff,
+  Mail,
   ShieldCheck,
   Download,
-  CheckCircle2,
 } from "lucide-react";
 import { featureApi as api } from "./features-client";
 import { Dialog } from "./dialog";
@@ -68,8 +68,14 @@ function useTask() {
       setError("");
       try {
         await fn();
-      } catch (e: any) {
-        setError(e.message);
+      } catch (error) {
+        setError(
+          error instanceof Error &&
+            !(error instanceof TypeError) &&
+            !(error instanceof SyntaxError)
+            ? error.message
+            : "Không thể hoàn tất yêu cầu. Vui lòng thử lại.",
+        );
       } finally {
         setBusy(false);
         lock.current = false;
@@ -77,235 +83,340 @@ function useTask() {
     },
   };
 }
-export function AuthPage({ onDone }: { onDone: () => Promise<any> }) {
-  const [config, setConfig] = useState<any>(null);
+type AuthMode = "login" | "register" | "recover" | "email";
+
+type SignInConfig = {
+  passkeys: boolean;
+  email_delivery: boolean;
+  emailSignIn?: boolean;
+};
+
+const authLabels = {
+  login: { title: "Đăng nhập", submit: "Đăng nhập" },
+  register: { title: "Tạo tài khoản", submit: "Tạo tài khoản" },
+  recover: { title: "Dùng mã khôi phục", submit: "Đặt lại mật khẩu" },
+  email: { title: "Đăng nhập qua email", submit: "Gửi liên kết đăng nhập" },
+};
+
+export function AuthPage({
+  admin = false,
+  onDone,
+}: {
+  admin?: boolean;
+  onDone: () => Promise<unknown>;
+}) {
+  const [config, setConfig] = useState<SignInConfig | null>(null);
   const [passkeySupported, setPasskeySupported] = useState(false);
+  const [mode, setMode] = useState<AuthMode>("login");
+  const [email, setEmail] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [passwordMismatch, setPasswordMismatch] = useState(false);
+  const [codes, setCodes] = useState<string[]>([]);
+  const [saved, setSaved] = useState(false);
+  const [message, setMessage] = useState("");
+  const heading = useRef<HTMLHeadingElement>(null);
+  const focusHeading = useRef(false);
+  const { busy, error, setError, run } = useTask();
+
   useEffect(() => {
+    if (admin) return;
     setPasskeySupported(supportsPasskeys());
-    api("auth-config")
-      .then(setConfig)
-      .catch(() => {});
-  }, []);
-  const [mode, setMode] = useState("login"),
-    [codes, setCodes] = useState<string[]>([]),
-    [saved, setSaved] = useState(false),
-    [message, setMessage] = useState("");
-  const { busy, error, run } = useTask();
+    api("auth-config").then(setConfig).catch(() => {});
+  }, [admin]);
+  useEffect(() => {
+    if (focusHeading.current) {
+      focusHeading.current = false;
+      heading.current?.focus();
+    }
+  }, [mode]);
+
+  const changeMode = (next: AuthMode, notice = "") => {
+    focusHeading.current = mode !== next;
+    setPasswordMismatch(false);
+    setShowPassword(false);
+    setError("");
+    setMessage(notice);
+    setMode(next);
+  };
+  const finishRegistration = () => {
+    setCodes([]);
+    changeMode("login", "Tài khoản của bạn đang chờ quản trị viên duyệt.");
+  };
+  const signInWithPasskey = () =>
+    run(async () => {
+      setMessage("");
+      const { id, options } = await api("passkey-start", {});
+      const credential = await promptPasskey("get", options);
+      await api("passkey-finish", { id, credential });
+      await onDone();
+    });
+
+  const passkeyAvailable = config?.passkeys && passkeySupported;
+  const hasOtherMethods = passkeyAvailable || config?.emailSignIn;
+  const setsPassword = mode === "register" || mode === "recover";
+  const labels = authLabels[mode];
+
   return (
     <>
-      <div className="page-title-row">
-        <div>
-          <div className="eyebrow">MỘT TÀI KHOẢN, MỘT HÀNH TRÌNH</div>
-          <h1>
-            {mode === "register"
-              ? "Tạo tài khoản"
-              : mode === "recover"
-                ? "Khôi phục tài khoản"
-                : "Chào mừng bạn trở lại"}
+      <section className="panel auth-page" aria-labelledby="auth-heading">
+        <header className="auth-page-heading">
+          <h1 id="auth-heading" ref={heading} tabIndex={-1}>
+            {admin ? "Đăng nhập quản trị" : labels.title}
           </h1>
-          <p>Đăng nhập bằng email và mật khẩu để lưu hành trình học của bạn.</p>
-        </div>
-      </div>
-      <section className="panel auth-panel">
-        <div className="auth-tabs">
-          <button
-            className={mode === "login" ? "active" : ""}
-            onClick={() => {
-              setMode("login");
-              setMessage("");
-            }}
-          >
-            <LogIn size={16} /> Đăng nhập
-          </button>
-          <button
-            className={mode === "register" ? "active" : ""}
-            onClick={() => {
-              setMode("register");
-              setMessage("");
-            }}
-          >
-            <UserPlus size={16} /> Đăng ký
-          </button>
-        </div>
-        <div className="advanced-pad">
-          {error && (
-            <div className="alert" role="alert">
-              {error}
-            </div>
-          )}
-          {message && (
-            <p className="learning-notice" role="status">
-              {message}
+          {mode === "register" && (
+            <p>
+              {config?.email_delivery && "Hãy xác minh email sau khi đăng ký. "}
+              Tài khoản mới cần được duyệt trước khi bạn có thể đăng nhập.
             </p>
           )}
-          <form
-            key={mode}
-            onSubmit={(e) => {
-              e.preventDefault();
-              const f = Object.fromEntries(new FormData(e.currentTarget));
-              if (mode !== "login" && f.password !== f.confirm_password) {
-                setMessage("Hai mật khẩu cần giống nhau.");
-                return;
+          {mode === "recover" && (
+            <p>Dùng một trong các mã bạn đã lưu khi tạo tài khoản.</p>
+          )}
+          {mode === "email" && (
+            <p>Mở liên kết gửi đến địa chỉ email đã xác minh của bạn.</p>
+          )}
+        </header>
+        {error && (
+          <div className="alert" role="alert">
+            {error}
+          </div>
+        )}
+        {message && (
+          <p className="learning-notice" role="status">
+            {message}
+          </p>
+        )}
+        <form
+          key={mode}
+          className="auth-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const form = e.currentTarget;
+            const fields = Object.fromEntries(new FormData(form));
+            if (setsPassword && fields.password !== fields.confirm_password) {
+              setError("");
+              setPasswordMismatch(true);
+              form
+                .querySelector<HTMLInputElement>("[name=confirm_password]")
+                ?.focus();
+              return;
+            }
+            run(async () => {
+              setMessage("");
+              if (mode === "login") {
+                await api("auth-login", fields);
+                await onDone();
+              } else if (mode === "register") {
+                const result = await api("auth-register", fields);
+                setCodes(result.recovery_codes);
+                setSaved(false);
+              } else if (mode === "recover") {
+                const result = await api("auth-recover", fields);
+                changeMode("login", result.message);
+              } else {
+                const result = await api("auth-email-login-request", {
+                  email: fields.email,
+                });
+                setMessage(result.message);
               }
-              run(async () => {
-                if (mode === "login") {
-                  await api("auth-login", f);
-                  await onDone();
-                }
-                if (mode === "register") {
-                  const r = await api("auth-register", f);
-                  setCodes(r.recovery_codes);
-                  setSaved(false);
-                }
-                if (mode === "recover") {
-                  const r = await api("auth-recover", f);
-                  setMessage(r.message);
-                  setMode("login");
-                }
-              });
-            }}
-          >
-            {mode === "register" && (
-              <label>
-                Tên hiển thị
-                <input
-                  name="name"
-                  autoComplete="name"
-                  required
-                  minLength={2}
-                  maxLength={80}
-                />
-              </label>
-            )}
+            });
+          }}
+        >
+          {mode === "register" && (
             <label>
-              Email
+              Tên hiển thị
               <input
-                name="email"
-                type="email"
-                autoComplete="username"
+                name="name"
+                autoComplete="name"
+                enterKeyHint="next"
                 required
-                maxLength={254}
+                minLength={2}
+                maxLength={80}
               />
             </label>
-            {mode === "recover" && (
-              <label>
-                Mã khôi phục dự phòng
-                <input
-                  name="recovery_code"
-                  autoComplete="off"
-                  required
-                  placeholder="xxxxxxxx-xxxxxxxx-xxxxxxxx-xxxxxxxx"
-                />
-              </label>
-            )}
+          )}
+          <label>
+            Email
+            <input
+              name="email"
+              type="email"
+              autoComplete={mode === "email" ? "email" : "username"}
+              spellCheck={false}
+              enterKeyHint={mode === "email" ? "send" : "next"}
+              defaultValue={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+              maxLength={254}
+            />
+          </label>
+          {mode === "recover" && (
             <label>
-              {mode === "recover" ? "Mật khẩu mới" : "Mật khẩu"}
+              Mã khôi phục
               <input
-                name="password"
-                type="password"
-                autoComplete={
-                  mode === "login" ? "current-password" : "new-password"
-                }
+                name="recovery_code"
+                autoComplete="off"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                enterKeyHint="next"
                 required
-                minLength={mode === "login" ? 1 : 15}
-                maxLength={128}
               />
             </label>
-            {mode !== "login" && (
-              <>
+          )}
+          {mode !== "email" && (
+            <>
+              <div className="auth-password">
+                <label htmlFor="auth-password">
+                  {mode === "recover" ? "Mật khẩu mới" : "Mật khẩu"}
+                </label>
+                {setsPassword && (
+                  <p id="auth-password-hint">Dùng từ 15 đến 128 ký tự.</p>
+                )}
+                <div className="auth-password-entry">
+                  <input
+                    id="auth-password"
+                    name="password"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete={
+                      setsPassword ? "new-password" : "current-password"
+                    }
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    enterKeyHint={setsPassword ? "next" : "go"}
+                    aria-describedby={
+                      setsPassword ? "auth-password-hint" : undefined
+                    }
+                    required
+                    minLength={setsPassword ? 15 : 1}
+                    maxLength={128}
+                    onChange={() => setPasswordMismatch(false)}
+                  />
+                  <button
+                    type="button"
+                    aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                    aria-controls={
+                      setsPassword
+                        ? "auth-password auth-confirm-password"
+                        : "auth-password"
+                    }
+                    onClick={() => setShowPassword(!showPassword)}
+                  >
+                    {showPassword ? <EyeOff size={19} /> : <Eye size={19} />}
+                  </button>
+                </div>
+              </div>
+              {setsPassword && (
                 <label>
                   Nhập lại mật khẩu
                   <input
+                    id="auth-confirm-password"
                     name="confirm_password"
-                    type="password"
+                    type={showPassword ? "text" : "password"}
                     autoComplete="new-password"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    enterKeyHint="go"
                     minLength={15}
                     maxLength={128}
                     required
+                    aria-invalid={passwordMismatch || undefined}
+                    aria-describedby={
+                      passwordMismatch ? "auth-password-error" : undefined
+                    }
+                    onChange={() => setPasswordMismatch(false)}
                   />
+                  {passwordMismatch && (
+                    <span id="auth-password-error" role="alert">
+                      Hai mật khẩu chưa khớp.
+                    </span>
+                  )}
                 </label>
-                <p className="form-help">
-                  Dùng cụm từ dài từ 15 đến 128 ký tự. Không chia sẻ mật khẩu
-                  hoặc mã dự phòng.
-                </p>
-              </>
-            )}
-            {mode === "register" && (
-              <p className="learning-notice">
-                {config?.email_delivery
-                  ? "Email xác minh sẽ được gửi nếu dịch vụ sẵn sàng."
-                  : "Nền tảng chưa cấu hình gửi email."}{" "}
-                Tài khoản mới cần quản trị duyệt trước khi đăng nhập. Việc duyệt
-                không thay thế xác minh email.
-              </p>
-            )}
-            {mode === "recover" && (
-              <p className="form-help">
-                Dùng một mã dự phòng đã lưu lúc đăng ký. Mỗi mã dùng một lần.
-                Nếu mất cả mật khẩu và mã dự phòng, cần liên hệ quản trị để xác
-                minh danh tính; quản trị không xem được mật khẩu của bạn.
-              </p>
-            )}
-            <div className="modal-actions">
-              <button className="btn primary" disabled={busy}>
-                {busy
-                  ? "Đang xử lý…"
-                  : mode === "register"
-                    ? "Tạo tài khoản"
-                    : mode === "recover"
-                      ? "Đặt lại mật khẩu"
-                      : "Đăng nhập"}
+              )}
+            </>
+          )}
+          <button type="submit" className="btn primary" disabled={busy}>
+            {busy ? "Đang xử lý…" : labels.submit}
+          </button>
+        </form>
+
+        {!admin && mode === "login" && hasOtherMethods && (
+          <section
+            className="auth-methods"
+            aria-labelledby="auth-methods-heading"
+          >
+            <h2 id="auth-methods-heading">Cách đăng nhập khác</h2>
+            {passkeyAvailable && (
+              <button
+                type="button"
+                className="btn secondary"
+                disabled={busy}
+                onClick={signInWithPasskey}
+              >
+                <KeyRound size={18} /> Dùng passkey
               </button>
-            </div>
-          </form>
-          <EmailAccountActions />
-          <div className="auth-help">
-            <button
-              className="text-btn"
-              onClick={() => {
-                setMode(mode === "recover" ? "login" : "recover");
-                setMessage("");
-              }}
-            >
-              <KeyRound size={14} />
-              {mode === "recover"
-                ? "Về đăng nhập"
-                : "Quên mật khẩu / mã dự phòng"}
-            </button>
-            {mode === "login" && config?.passkeys && passkeySupported && (
+            )}
+            {config?.emailSignIn && (
+              <button
+                type="button"
+                className="btn secondary"
+                disabled={busy}
+                onClick={() => changeMode("email")}
+              >
+                <Mail size={18} /> Đăng nhập qua email
+              </button>
+            )}
+          </section>
+        )}
+
+        {!admin && mode === "login" && (
+          <>
+            <div className="auth-account-help">
+              <EmailAccountActions />
               <button
                 type="button"
                 className="text-btn"
                 disabled={busy}
-                onClick={() =>
-                  run(async () => {
-                    const { id, options } = await api("passkey-start", {});
-                    const credential = await promptPasskey("get", options);
-                    await api("passkey-finish", { id, credential });
-                    await onDone();
-                  })
-                }
+                onClick={() => changeMode("recover")}
               >
-                <ShieldCheck size={14} /> Đăng nhập bằng passkey
+                Dùng mã khôi phục
               </button>
-            )}
-          </div>
-        </div>
+            </div>
+            <p className="auth-mode-switch">
+              Chưa có tài khoản?{" "}
+              <button
+                type="button"
+                className="text-btn"
+                disabled={busy}
+                onClick={() => changeMode("register")}
+              >
+                Tạo tài khoản
+              </button>
+            </p>
+          </>
+        )}
+        {!admin && mode !== "login" && (
+          <button
+            type="button"
+            className="text-btn auth-mode-switch"
+            disabled={busy}
+            onClick={() => changeMode("login")}
+          >
+            Quay lại đăng nhập
+          </button>
+        )}
       </section>
       {codes.length > 0 && (
         <Dialog
           title="Lưu mã khôi phục của bạn"
           onClose={() => {
-            if (saved) {
-              setCodes([]);
-              setMode("login");
-              setMessage("Tài khoản đang chờ quản trị duyệt.");
-            }
+            if (saved) finishRegistration();
           }}
         >
           <p className="muted">
-            Các mã chỉ hiển thị tại đây một lần. Lưu ở nơi riêng tư; mỗi mã cho
-            phép đặt lại mật khẩu một lần.
+            Bạn chỉ xem được các mã này một lần. Hãy lưu chúng ở nơi riêng tư.
+            Mỗi mã dùng để đặt lại mật khẩu một lần.
           </p>
           <div className="recovery-codes">
             {codes.map((c) => (
@@ -330,7 +441,7 @@ export function AuthPage({ onDone }: { onDone: () => Promise<any> }) {
               URL.revokeObjectURL(url);
             }}
           >
-            <Download size={15} /> Tải mã dự phòng
+            <Download size={15} /> Tải mã khôi phục
           </button>
           <label className="check-setting">
             <input
@@ -344,11 +455,7 @@ export function AuthPage({ onDone }: { onDone: () => Promise<any> }) {
             <button
               className="btn primary"
               disabled={!saved}
-              onClick={() => {
-                setCodes([]);
-                setMode("login");
-                setMessage("Tài khoản đang chờ quản trị duyệt.");
-              }}
+              onClick={finishRegistration}
             >
               Đã lưu mã
             </button>
@@ -385,7 +492,7 @@ export function PasswordSettings({
   return (
     <section className="security-settings">
       <h3>
-        <KeyRound size={16} /> Bảo mật tài khoản riêng
+        <KeyRound size={16} /> Bảo mật tài khoản
       </h3>
       {credentials && (
         <div className="email-actions">

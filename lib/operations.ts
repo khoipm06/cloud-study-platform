@@ -50,11 +50,12 @@ export const BACKUP_TABLES = [
   "tutor_messages",
   "course_review_events",
   "wallet_transactions",
+  "wallet_topups",
   ...(process.env.APP_RUNTIME === "aws"
-    ? ["ai_quiz_drafts", "tutor_documents", "passkeys"]
+    ? ["ai_quiz_drafts", "tutor_documents", "passkeys", "tutor_message_sources"]
     : []),
 ];
-export const BACKUP_SCHEMA_VERSION = process.env.APP_RUNTIME === "aws" ? 6 : 4;
+export const BACKUP_SCHEMA_VERSION = process.env.APP_RUNTIME === "aws" ? 7 : 5;
 const encoder = new TextEncoder(),
   decoder = new TextDecoder();
 function base64(bytes: Uint8Array) {
@@ -206,6 +207,9 @@ async function validateSnapshot(s: any, snapshot: any, storedVersion?: number) {
     optional.push("ai_quiz_drafts");
   if (process.env.APP_RUNTIME === "aws" && version < 6)
     optional.push("tutor_documents", "passkeys");
+  if (process.env.APP_RUNTIME === "aws" && version < 7)
+    optional.push("tutor_message_sources");
+  if (version < BACKUP_SCHEMA_VERSION) optional.push("wallet_topups");
   if (version < 4) optional.push("course_review_events", "wallet_transactions");
   for (const t of optional)
     if (!(t in snapshot.columns) && !(t in snapshot.tables)) {
@@ -477,6 +481,11 @@ export async function operationsTick(s: any, u: any, backupIfDue = true) {
     summary.scanner = await scanPendingFiles(s);
     await s.run("DELETE FROM auth_sessions WHERE expires_at<=?", s.now());
     await s.run("DELETE FROM auth_rate_limits WHERE expires_at<=?", s.now());
+    if (s.env.APP_RUNTIME === "aws")
+      await s.run(
+        "DELETE FROM ai_daily_reservations WHERE expires_at<=?",
+        s.now(),
+      );
     await s.run(
       "DELETE FROM email_tokens WHERE expires_at<=? OR used_at IS NOT NULL",
       s.now(),
@@ -744,6 +753,8 @@ export async function operationsWrite(s: any, path: string[], u: any, b: any) {
         );
       }
     }
+    if (s.env.TUTOR_DOCUMENTS)
+      commands.push(...s.env.TUTOR_DOCUMENTS.restoreCleanup(s));
     const keys = new Set(snapshot.files.map((f: any) => f.key));
     for (const r of currentKeys)
       if (validObjectKey(r.object_key) && !keys.has(r.object_key))

@@ -6,6 +6,7 @@ import { aiQuizWrite } from "../lib/aws/ai-quiz";
 import { labHint } from "../lib/aws/lab-hints";
 import { analyzeGaps, scheduleRemedial } from "../lib/aws/study-coach";
 import { serviceIdentity } from "../lib/aws/mcp-auth";
+import { tutorDocuments } from "../lib/aws/tutor-documents";
 import { directUpload } from "../lib/aws/uploads";
 import { S3Storage } from "../lib/aws/storage";
 import type { PostgresDatabase } from "../lib/aws/postgres";
@@ -122,6 +123,58 @@ export async function runAwsFeatureChecks(database: PostgresDatabase) {
   );
   await s.run("DELETE FROM ai_daily_reservations WHERE user_id=?", learner.id);
   console.log("PASS atomic 20-request UTC quota under concurrent reservations");
+
+  const documentId = randomUUID();
+  const removedTurn = randomUUID();
+  const retainedTurn = randomUUID();
+  const document = () =>
+    s.run(
+      "INSERT INTO tutor_documents(id,thread_id,name,content,created_at) VALUES(?,'aws-thread','Material','Private lesson text',?)",
+      documentId,
+      s.now(),
+    );
+  const addTurn = async (id: string, documentIds: string[]) => {
+    await s.run(
+      "INSERT INTO tutor_messages(id,thread_id,request_id,question,answer,citations,mode,created_at) VALUES(?,'aws-thread',?,'Question','Answer','[]','RAG',?)",
+      id,
+      id,
+      s.now(),
+    );
+    await s.run(
+      "INSERT INTO tutor_message_sources(message_id,document_ids) VALUES(?,?)",
+      id,
+      JSON.stringify(documentIds),
+    );
+  };
+  await document();
+  await addTurn(removedTurn, [documentId]);
+  await addTurn(retainedTurn, []);
+  await tutorDocuments.remove(s, { id: "aws-thread" }, learner, documentId);
+  assert.equal(
+    await s.one("SELECT id FROM tutor_messages WHERE id=?", removedTurn),
+    null,
+  );
+  assert.ok(
+    await s.one("SELECT id FROM tutor_messages WHERE id=?", retainedTurn),
+  );
+  await document();
+  await addTurn(removedTurn, [documentId]);
+  await database.batch(tutorDocuments.restoreCleanup(s));
+  assert.equal(
+    await s.one("SELECT id FROM tutor_documents WHERE id=?", documentId),
+    null,
+  );
+  assert.equal(
+    await s.one("SELECT id FROM tutor_messages WHERE id=?", removedTurn),
+    null,
+  );
+  assert.ok(
+    await s.one("SELECT id FROM tutor_messages WHERE id=?", retainedTurn),
+  );
+  await s.run("DELETE FROM tutor_messages WHERE id=?", retainedTurn);
+  console.log(
+    "PASS private document deletion removes uncited dependent turns and survives restore",
+  );
 
   const storage = new S3Storage("test-bucket", "ap-southeast-1");
   const backing = Buffer.from([99, 1, 2, 3, 99]);

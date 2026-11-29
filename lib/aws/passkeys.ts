@@ -6,12 +6,14 @@ import {
   verifyRegistrationResponse,
 } from "@simplewebauthn/server";
 import {
+  authClientIp,
   createSession,
   passwordIdentity,
   sessionToken,
   throttle,
   verifyPassword,
 } from "../auth-services";
+import { boundedText } from "../request-body";
 
 function origin() {
   if (process.env.PASSKEYS_ENABLED !== "true" || !process.env.APP_ORIGIN)
@@ -98,10 +100,7 @@ export const passkeys = {
       );
     }
     if (req.method !== "POST" || route === "passkey-list") return null;
-    if (Number(req.headers.get("content-length")) > 65536)
-      return s.fail(413, "Yêu cầu passkey quá lớn.");
-    const raw = await req.text();
-    if (raw.length > 65536) return s.fail(413, "Yêu cầu passkey quá lớn.");
+    const raw = await boundedText(req, 65536);
     let body: any;
     try {
       body = JSON.parse(raw);
@@ -197,14 +196,7 @@ export const passkeys = {
       return s.json({ ok: true }, 201);
     }
     if (route === "passkey-start") {
-      await throttle(
-        s,
-        req,
-        "passkey-start",
-        req.headers.get("cf-connecting-ip") || "public",
-        120,
-        5,
-      );
+      await throttle(s, req, "passkey-start", authClientIp(s.env, req), 120, 5);
       const options = await generateAuthenticationOptions({
         rpID: rp.hostname,
         userVerification: "required",

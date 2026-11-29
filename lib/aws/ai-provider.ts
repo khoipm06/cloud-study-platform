@@ -57,14 +57,26 @@ export function aiConfiguration(
     environment.OPENAI_API_KEY &&
     environment.OPENAI_CHAT_MODEL
   ) {
+    let url: URL;
+    try {
+      url = new URL(environment.OPENAI_BASE_URL || "https://api.openai.com/v1");
+    } catch {
+      return null;
+    }
+    if (
+      url.protocol !== "https:" ||
+      url.username ||
+      url.password ||
+      url.search ||
+      url.hash
+    )
+      return null;
     return {
       provider: "openai",
       chat: environment.OPENAI_CHAT_MODEL,
       embedding:
         environment.OPENAI_EMBEDDING_MODEL || "nvidia/nemotron-3.5-embed-1b",
-      baseUrl: (
-        environment.OPENAI_BASE_URL || "https://api.openai.com/v1"
-      ).replace(/\/+$/, ""),
+      baseUrl: url.href.replace(/\/+$/, ""),
       disableThinking: environment.OPENAI_DISABLE_THINKING === "true",
       embeddingInputType: environment.OPENAI_EMBEDDING_INPUT_TYPE === "true",
       region: "",

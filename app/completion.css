@@ -1,28 +1,149 @@
-.auth-panel {
-  max-width: 620px;
+.auth-page {
+  width: min(100%, 31rem);
   margin: 0 auto;
+  padding: clamp(18px, 5vw, 34px);
+  display: grid;
+  gap: 22px;
+  overflow: visible;
 }
-.auth-tabs {
-  display: flex;
-  padding: 7px;
-  border-bottom: 1px solid var(--line);
+.auth-page-heading p {
+  margin-top: 6px;
+  color: #52665d;
+}
+.auth-page > .alert {
+  margin: 0;
+  color: #805035;
+  overflow-wrap: anywhere;
+}
+.auth-page > .learning-notice {
+  margin: 0;
+}
+.auth-form,
+.auth-methods {
+  display: grid;
+  gap: 12px;
+}
+.auth-form label,
+.auth-account-help .email-actions label {
+  display: grid;
+  gap: 5px;
+  color: var(--ink);
+  font-weight: 600;
+}
+.auth-form input,
+.auth-account-help .email-actions input,
+.auth-account-help .email-actions select {
+  width: 100%;
+  min-height: 46px;
+  padding: 9px 12px;
+  border: 1px solid #a2afa6;
+  border-radius: 7px;
+  color: var(--ink);
+  background: var(--surface);
+  font-size: 16px;
+  font-weight: 400;
+  outline-offset: 2px;
+}
+.auth-form input[aria-invalid="true"] {
+  border-color: #a54740;
+}
+.auth-form #auth-password-error {
+  color: #a54740;
+  font-size: 13px;
+}
+.auth-password label {
+  margin-bottom: 5px;
+}
+.auth-password p {
+  margin-bottom: 5px;
+  color: #52665d;
+  font-size: 13px;
+}
+.auth-password-entry {
+  position: relative;
+}
+.auth-password-entry input {
+  padding-inline-end: 52px;
+}
+.auth-password-entry button {
+  position: absolute;
+  inset-block: 1px;
+  inset-inline-end: 1px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  border-radius: 6px;
+  color: var(--green);
+  outline-offset: -3px;
+}
+.auth-password-entry button:hover {
+  background: var(--mint);
+}
+.auth-page .btn {
+  min-height: 44px;
+  font-size: 14px;
+  white-space: normal;
+}
+.auth-form > .btn {
+  margin-top: 3px;
+}
+.auth-methods h2 {
+  font-size: 14px;
+  line-height: 1.6;
+  letter-spacing: normal;
+}
+.auth-methods {
   gap: 8px;
 }
-.auth-tabs button {
-  flex: 1;
-  padding: 16px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 9px;
-  font-size: 12px;
-  border-radius: 7px;
+.auth-methods .btn svg {
+  flex-shrink: 0;
 }
-.auth-tabs .active {
-  background: #eef4e6;
-  color: #5d8148;
+.auth-account-help {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
 }
-.auth-panel label,
+.auth-account-help > .email-actions {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.auth-account-help > .email-actions h3 {
+  display: none;
+}
+.auth-account-help .email-actions summary {
+  min-height: 32px;
+  padding-block: 4px;
+  color: var(--green);
+}
+.auth-account-help .email-actions form {
+  display: grid;
+  gap: 10px;
+}
+.auth-account-help .email-actions .form-help {
+  font-size: 13px;
+  color: #52665d;
+}
+.auth-mode-switch {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  color: #52665d;
+}
+.auth-page .text-btn {
+  min-height: 36px;
+  color: var(--green);
+  font-size: 14px;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (pointer: coarse) {
+  .auth-page .text-btn,
+  .auth-account-help .email-actions summary {
+    min-height: 44px;
+  }
+}
 .price-form label,
 .certificate-form label {
   display: flex;
@@ -32,7 +153,6 @@
   color: #6e815f;
   margin-bottom: 19px;
 }
-.auth-panel input,
 .price-form input,
 .certificate-form select {
   padding: 12px 13px;
@@ -40,21 +160,6 @@
   border-radius: 7px;
   outline-color: #809f68;
   background: #fff;
-}
-.auth-panel .learning-notice {
-  line-height: 1.85;
-}
-.auth-help {
-  display: flex;
-  justify-content: space-between;
-  gap: 20px;
-  border-top: 1px solid var(--line);
-  margin-top: 24px;
-  padding-top: 20px;
-  flex-wrap: wrap;
-}
-.auth-help .text-btn {
-  font-size: 10px;
 }
 .recovery-codes {
   background: #f4f7ed;
@@ -429,15 +534,9 @@
   .certificate-card h2 {
     font-size: 20px;
   }
-  .auth-panel .advanced-pad {
-    padding: 22px;
-  }
   .order-card {
     padding: 18px;
     gap: 12px;
-  }
-  .auth-help {
-    gap: 18px;
   }
   .recovery-codes code {
     font-size: 9px;

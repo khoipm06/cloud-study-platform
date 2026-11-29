@@ -1,5 +1,6 @@
 import { scrypt, timingSafeEqual } from "node:crypto";
 import { Buffer } from "node:buffer";
+import { boundedText } from "./request-body";
 import {
   emailConfiguration,
   issueEmailToken,
@@ -123,6 +124,20 @@ export function sessionToken(req: Request) {
       ?.slice(COOKIE.length + 1) || ""
   );
 }
+export function authClientIp(env: any, req: Request) {
+  if (env.ADMIN_SURFACE === "private")
+    return (
+      req.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim() || "unknown"
+    );
+  if (env.APP_RUNTIME === "aws") {
+    const address =
+      env.AUTH_CLIENT_IP_HEADER && req.headers.get(env.AUTH_CLIENT_IP_HEADER);
+    if (env.AUTH_CLIENT_IP_HEADER === "cloudfront-viewer-address")
+      return address?.replace(/:\d+$/, "").replace(/^\[|\]$/g, "") || "unknown";
+    return address || "unknown";
+  }
+  return req.headers.get("cf-connecting-ip") || "unknown";
+}
 export async function throttle(
   s: any,
   req: Request,
@@ -144,18 +159,23 @@ export async function throttle(
   );
   if (!r.meta.changes) s.fail(429, "Quá nhiều yêu cầu. Vui lòng thử lại sau.");
 }
+function sessionHash(s: any, token: string) {
+  return digest(s.env.ADMIN_SURFACE === "private" ? "admin:" + token : token);
+}
 export async function createSession(s: any, a: any) {
   const token = randomHex(),
-    hash = await digest(token);
+    hash = await sessionHash(s, token);
   await s.run(
     "INSERT INTO auth_sessions VALUES(?,?,?,?,?)",
     hash,
     a.user_id,
     a.version,
     s.now(),
-    new Date(Date.now() + 604800000).toISOString(),
+    new Date(
+      Date.now() + (s.env.ADMIN_SURFACE === "private" ? 3600000 : 604800000),
+    ).toISOString(),
   );
-  return cookie(token);
+  return cookie(token, s.env.ADMIN_SURFACE === "private" ? 3600 : undefined);
 }
 export async function passwordIdentity(s: any, req: Request) {
   if (!hasPasswordSession(req)) return null;
@@ -163,24 +183,33 @@ export async function passwordIdentity(s: any, req: Request) {
   if (!/^[a-f0-9]{64}$/.test(token)) s.fail(401, "Phiên đăng nhập đã hết hạn.");
   const u = await s.one(
     "SELECT m.* FROM auth_sessions x JOIN auth_accounts a ON a.user_id=x.user_id JOIN members m ON m.id=x.user_id WHERE x.token_hash=? AND x.expires_at>? AND a.status='ACTIVE' AND x.credential_version=a.version",
-    await digest(token),
+    await sessionHash(s, token),
     s.now(),
   );
   if (!u)
     s.fail(401, "Phiên đăng nhập đã hết hạn hoặc tài khoản chưa được duyệt.");
   if (u.blocked) s.fail(403, "Tài khoản đã bị tạm khóa.");
+  if (
+    (s.env.ADMIN_SURFACE === "private" && u.role !== "ADMIN") ||
+    (s.env.ADMIN_SURFACE === "public" && u.role === "ADMIN")
+  )
+    s.fail(403, "Tài khoản không có quyền truy cập tại đây.");
   return { ...u, auth_provider: "PASSWORD" };
 }
 export async function authPublic(s: any, req: Request, path: string[]) {
   if (req.method === "GET" && path[0] === "auth-config")
     return s.json({
-      registration: true,
+      registration: s.env.ADMIN_SURFACE !== "private",
       passkeys: s.env.PASSKEYS?.enabled() ?? false,
       verification_mode: "ADMIN_APPROVAL",
-      recovery_mode: emailConfiguration(s.env)
-        ? "EMAIL_AND_RECOVERY_CODES"
-        : "RECOVERY_CODES",
-      email_delivery: emailConfiguration(s.env),
+      recovery_mode:
+        emailConfiguration(s.env) && s.env.ADMIN_SURFACE !== "private"
+          ? "EMAIL_AND_RECOVERY_CODES"
+          : "RECOVERY_CODES",
+      email_delivery:
+        emailConfiguration(s.env) && s.env.ADMIN_SURFACE !== "private",
+      emailSignIn:
+        emailConfiguration(s.env) && s.env.ADMIN_SURFACE !== "private",
       runtime: await authRuntimeCheck(),
     });
   if (
@@ -193,11 +222,17 @@ export async function authPublic(s: any, req: Request, path: string[]) {
       "auth-email-request",
       "auth-email-reset",
       "auth-email-verify",
+      "auth-email-login-request",
+      "auth-email-login-confirm",
     ].includes(path[0])
   )
     return null;
-  const raw = await req.text();
-  if (raw.length > 10000) s.fail(413, "Yêu cầu quá lớn.");
+  if (
+    s.env.ADMIN_SURFACE === "private" &&
+    !["auth-login", "auth-logout"].includes(path[0])
+  )
+    s.fail(404, "Đường dẫn không tồn tại.");
+  const raw = await boundedText(req, 10000);
   let b: any;
   try {
     b = JSON.parse(raw);
@@ -206,15 +241,35 @@ export async function authPublic(s: any, req: Request, path: string[]) {
   }
   if (!b || typeof b !== "object" || Array.isArray(b))
     s.fail(400, "Dữ liệu không hợp lệ.");
-  const ip = req.headers.get("cf-connecting-ip") || "unknown";
+  const ip = authClientIp(s.env, req);
   if (path[0] === "auth-logout") {
     const token = sessionToken(req);
     if (token)
       await s.run(
         "DELETE FROM auth_sessions WHERE token_hash=?",
-        await digest(token),
+        await sessionHash(s, token),
       );
     return response(s, { ok: true }, cookie("", 0));
+  }
+  if (path[0] === "auth-email-login-confirm") {
+    await throttle(s, req, "email-signin-token-ip", ip, 20, 10);
+    const address = email(s, b.email);
+    const t = await emailToken(s, b.token, "LOGIN");
+    if (address !== t.email)
+      s.fail(422, "Liên kết không hợp lệ hoặc đã hết hạn.");
+    const used = await s.run(
+      `UPDATE email_tokens SET used_at=? WHERE token_hash=? AND used_at IS NULL AND expires_at>?
+       AND EXISTS(SELECT 1 FROM auth_accounts a JOIN members m ON m.id=a.user_id
+       JOIN auth_email_verifications v ON v.user_id=a.user_id AND v.email=a.email
+       WHERE a.user_id=email_tokens.user_id AND a.version=email_tokens.credential_version
+       AND a.email=email_tokens.email AND a.status='ACTIVE' AND m.blocked=0 AND m.role<>'ADMIN')`,
+      s.now(),
+      t.token_hash,
+      s.now(),
+    );
+    if (!used.meta.changes)
+      s.fail(409, "Liên kết không còn hiệu lực. Hãy yêu cầu liên kết mới.");
+    return response(s, { ok: true }, await createSession(s, t));
   }
   if (path[0] === "auth-email-verify") {
     await throttle(s, req, "verify-ip", ip, 20, 10);
@@ -286,6 +341,24 @@ export async function authPublic(s: any, req: Request, path: string[]) {
     );
   }
   const address = email(s, b.email);
+  if (path[0] === "auth-email-login-request") {
+    if (!emailConfiguration(s.env))
+      s.fail(503, "Hiện chưa thể đăng nhập bằng email.");
+    await throttle(s, req, "email-signin-ip", ip, 10, 60);
+    await throttle(s, req, "email-signin-address", address, 3, 60);
+    const a = await s.one(
+      `SELECT a.* FROM auth_accounts a JOIN members m ON m.id=a.user_id
+       JOIN auth_email_verifications v ON v.user_id=a.user_id AND v.email=a.email
+       WHERE a.email=? AND a.status='ACTIVE' AND m.blocked=0 AND m.role<>'ADMIN'`,
+      address,
+    );
+    if (a) await issueEmailToken(s, req, a, "LOGIN");
+    return s.json({
+      ok: true,
+      message:
+        "Nếu email này có tài khoản đã xác minh, bạn sẽ nhận được liên kết đăng nhập.",
+    });
+  }
   if (path[0] === "auth-email-request") {
     await throttle(s, req, "email-ip", ip, 10, 60);
     await throttle(s, req, "email-address", address, 3, 60);
@@ -297,13 +370,14 @@ export async function authPublic(s: any, req: Request, path: string[]) {
     if (!["VERIFY", "RESET"].includes(b.purpose))
       s.fail(422, "Loại yêu cầu không hợp lệ.");
     const a = await s.one(
-      "SELECT a.*,m.blocked FROM auth_accounts a JOIN members m ON m.id=a.user_id WHERE a.email=?",
+      "SELECT a.*,m.blocked,m.role FROM auth_accounts a JOIN members m ON m.id=a.user_id WHERE a.email=?",
       address,
     );
     if (
       a &&
       !a.blocked &&
       a.status !== "DISABLED" &&
+      !(s.env.ADMIN_SURFACE === "public" && a.role === "ADMIN") &&
       (b.purpose === "VERIFY" || a.status === "ACTIVE")
     )
       await issueEmailToken(s, req, a, b.purpose);
@@ -402,12 +476,26 @@ export async function authPublic(s: any, req: Request, path: string[]) {
     if (a.status !== "ACTIVE")
       s.fail(403, "Tài khoản đang chờ duyệt hoặc đã bị vô hiệu hóa.");
     const member = await s.one(
-      "SELECT blocked FROM members WHERE id=?",
+      "SELECT role,blocked FROM members WHERE id=?",
       a.user_id,
     );
     if (member.blocked) s.fail(403, "Tài khoản đã bị tạm khóa.");
+    if (
+      (s.env.ADMIN_SURFACE === "private" && member.role !== "ADMIN") ||
+      (s.env.ADMIN_SURFACE === "public" && member.role === "ADMIN")
+    )
+      s.fail(403, "Tài khoản không có quyền truy cập tại đây.");
     return response(s, { ok: true }, await createSession(s, a));
   }
+  if (
+    a &&
+    s.env.ADMIN_SURFACE === "public" &&
+    (await s.one(
+      "SELECT 1 FROM members WHERE id=? AND role='ADMIN'",
+      a.user_id,
+    ))
+  )
+    s.fail(422, "Thông tin khôi phục không hợp lệ.");
   const pass = password(s, b.password),
     code = String(b.recovery_code || "")
       .replace(/-/g, "")
@@ -474,7 +562,10 @@ export async function authRead(s: any, path: string[], u: any) {
         "SELECT 1 FROM auth_accounts WHERE user_id=?",
         u.id,
       )),
-      email_delivery: emailConfiguration(s.env),
+      email_delivery:
+        emailConfiguration(s.env) && s.env.ADMIN_SURFACE !== "private",
+      emailSignIn:
+        emailConfiguration(s.env) && s.env.ADMIN_SURFACE !== "private",
       email_verified: !!(await s.one(
         "SELECT 1 FROM auth_email_verifications v JOIN auth_accounts a ON a.user_id=v.user_id AND a.email=v.email WHERE v.user_id=?",
         u.id,

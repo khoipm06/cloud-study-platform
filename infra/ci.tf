@@ -26,7 +26,7 @@ resource "aws_iam_role_policy" "deploy" {
     { Effect = "Allow", Action = "ecr:GetAuthorizationToken", Resource = "*" },
     { Effect = "Allow", Action = ["ecr:DescribeImages", "ecr:BatchGetImage", "ecr:BatchCheckLayerAvailability", "ecr:InitiateLayerUpload", "ecr:UploadLayerPart", "ecr:CompleteLayerUpload", "ecr:PutImage"], Resource = aws_ecr_repository.app.arn },
     { Effect = "Allow", Action = ["ecs:DescribeTaskDefinition", "ecs:RegisterTaskDefinition"], Resource = "*" },
-    { Effect = "Allow", Action = ["ecs:UpdateService", "ecs:DescribeServices"], Resource = aws_ecs_service.app.id },
+    { Effect = "Allow", Action = ["ecs:UpdateService", "ecs:DescribeServices"], Resource = concat([aws_ecs_service.app.id], [for service in aws_ecs_service.admin : service.id]) },
     { Effect = "Allow", Action = "ecs:RunTask", Resource = "arn:aws:ecs:${var.aws_region}:${data.aws_caller_identity.current.account_id}:task-definition/${var.name}:*", Condition = { ArnEquals = { "ecs:cluster" = aws_ecs_cluster.main.arn } } },
     { Effect = "Allow", Action = "ecs:DescribeTasks", Resource = "arn:aws:ecs:${var.aws_region}:${data.aws_caller_identity.current.account_id}:task/${aws_ecs_cluster.main.name}/*" },
     { Effect = "Allow", Action = "iam:PassRole", Resource = [aws_iam_role.execution.arn, aws_iam_role.task.arn, aws_iam_role.worker_task.arn], Condition = { StringEquals = { "iam:PassedToService" = "ecs-tasks.amazonaws.com" } } }

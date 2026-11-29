@@ -1,3 +1,4 @@
+import { boundedBody } from "./request-body";
 import { searchCourseMaterials } from "./advanced-services";
 import { generateTutorAnswer, tutorAiConfigured } from "./tutor-ai";
 
@@ -97,9 +98,10 @@ export async function tutorRead(s: any, req: Request, path: string[], u: any) {
 }
 export async function tutorUpload(s: any, req: Request, u: any) {
   if (!s.env.TUTOR_DOCUMENTS) return s.fail(404, "Tải tài liệu chưa khả dụng.");
-  if (Number(req.headers.get("content-length") || 0) > 2200000)
-    return s.fail(413, "Tài liệu tối đa 2 MB.");
-  const form = await req
+  const bytes = await boundedBody(req, 2200000);
+  const form = await new Response(bytes, {
+    headers: { "content-type": req.headers.get("content-type") || "" },
+  })
     .formData()
     .catch(() => s.fail(400, "Không đọc được tệp tải lên."));
   const thread = await ownThread(s, u, form.get("thread_id"));
@@ -147,12 +149,14 @@ export async function tutorWrite(s: any, path: string[], u: any, b: any) {
   }
   if (path[0] === "tutor-delete") {
     s.checkVersion(thread, b);
-    const r = await s.run(
-      "DELETE FROM tutor_threads WHERE id=? AND user_id=? AND version=?",
-      thread.id,
-      u.id,
-      b.version,
-    );
+    const r = s.env.TUTOR_DOCUMENTS
+      ? await s.env.TUTOR_DOCUMENTS.removeThread(s, thread.id, u.id, b.version)
+      : await s.run(
+          "DELETE FROM tutor_threads WHERE id=? AND user_id=? AND version=?",
+          thread.id,
+          u.id,
+          b.version,
+        );
     if (!r.meta.changes)
       s.fail(409, "Cuộc trò chuyện vừa thay đổi. Hãy tải lại.");
     return s.json({ ok: true });
@@ -183,125 +187,126 @@ export async function tutorWrite(s: any, path: string[], u: any, b: any) {
       429,
       "Bạn đã dùng hết 20 lượt hỏi đáp hôm nay. Hạn mức đặt lại lúc 00:00 UTC.",
     );
-  await s.env.AI?.reserve(s, u, requestId);
-  try {
-    let query = question;
-    if (followUp(question)) {
-      const recent: { question: string }[] = await s.all(
-        "SELECT question FROM tutor_messages WHERE thread_id=? ORDER BY created_at DESC,id DESC LIMIT 6",
-        thread.id,
+  await s.env.AI?.reserve(s, u, thread.id + ":" + requestId);
+  let query = question;
+  if (followUp(question)) {
+    const recent: { question: string }[] = await s.all(
+      "SELECT question FROM tutor_messages WHERE thread_id=? ORDER BY created_at DESC,id DESC LIMIT 6",
+      thread.id,
+    );
+    const topic = recent.find((turn) => !followUp(turn.question));
+    if (topic) query = topic.question;
+  }
+  const greeting =
+    /^(xin chao|chao( ban| anh| chi| em| tutor)?|hi|hello|hey)[\s!.?,]*$/.test(
+      normalize(question),
+    );
+  const sources = greeting
+    ? []
+    : await s.env.TUTOR_DOCUMENTS?.sources(s, thread, u);
+  const found = greeting
+    ? { results: [] }
+    : await searchCourseMaterials(s, u, thread.course_id, query, sources ?? []);
+  let citations = found.results.slice(0, 4);
+  const rag = greeting
+    ? null
+    : await s.env.AI?.tutor(
+        s,
+        u,
+        thread,
+        question,
+        found.results,
+        AbortSignal.timeout(26000),
+        query,
       );
-      const topic = recent.find((turn) => !followUp(turn.question));
-      if (topic) query = topic.question;
-    }
-    const greeting =
-      /^(xin chao|chao( ban| anh| chi| em| tutor)?|hi|hello|hey)[\s!.?,]*$/.test(
-        normalize(question),
-      );
-    const sources = greeting
-      ? []
-      : await s.env.TUTOR_DOCUMENTS?.sources(s, thread, u);
-    const found = greeting
-      ? { results: [] }
-      : await searchCourseMaterials(
+  const generated = greeting
+    ? "Chào bạn! Bạn muốn tìm hiểu phần nào trong khóa học?"
+    : s.env.AI
+      ? rag?.answer
+      : await generateTutorAnswer(
           s,
-          u,
-          thread.course_id,
-          query,
-          sources ?? [],
-        );
-    let citations = found.results.slice(0, 4);
-    const rag = greeting
-      ? null
-      : await s.env.AI?.tutor(
-          s,
-          u,
+          u.id,
           thread,
           question,
-          found.results,
-          AbortSignal.timeout(26000),
-          query,
+          query === question ? "" : query.slice(0, 450),
+          citations,
         );
-    const generated = greeting
-      ? "Chào bạn! Bạn muốn tìm hiểu phần nào trong khóa học?"
-      : s.env.AI
-        ? rag?.answer
-        : await generateTutorAnswer(
-            s,
-            u.id,
-            thread,
-            question,
-            query === question ? "" : query.slice(0, 450),
-            citations,
-          );
-    if (rag) citations = rag.citations;
-    const answer =
-      generated ??
-      (citations.length
-        ? "Các đoạn dưới đây liên quan đến câu hỏi của bạn. Bạn có thể mở nguồn để đọc thêm."
-        : "Mình chưa tìm thấy phần liên quan. Bạn thử hỏi cụ thể hơn hoặc tải tài liệu vào cuộc trò chuyện nhé.");
-    const mode = greeting
-      ? "CONVERSATION"
-      : rag
-        ? "RAG"
-        : generated
-          ? "WORKERS_AI"
-          : "EXTRACTIVE_SEARCH";
-    const id = s.uid(),
-      timestamp = s.now();
-    const r = await s.db().batch([
-      s.statement(
-        `INSERT INTO tutor_messages(id,thread_id,request_id,question,answer,citations,mode,created_at)
-      SELECT ?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM tutor_threads WHERE id=? AND user_id=? AND version=?)
-      AND (SELECT count(*) FROM tutor_messages WHERE thread_id=?)<100
-      AND (SELECT count(*) FROM tutor_messages m JOIN tutor_threads t ON t.id=m.thread_id WHERE t.user_id=? AND m.created_at>=?)<20`,
-        id,
-        thread.id,
-        requestId,
-        question,
-        answer,
-        JSON.stringify(citations),
-        mode,
-        timestamp,
-        thread.id,
-        u.id,
-        b.version,
-        thread.id,
+  if (rag) citations = rag.citations;
+  const answer =
+    generated ??
+    (citations.length
+      ? "Các đoạn dưới đây liên quan đến câu hỏi của bạn. Bạn có thể mở nguồn để đọc thêm."
+      : "Mình chưa tìm thấy phần liên quan. Bạn thử hỏi cụ thể hơn hoặc tải tài liệu vào cuộc trò chuyện nhé.");
+  const mode = greeting
+    ? "CONVERSATION"
+    : rag
+      ? "RAG"
+      : generated
+        ? "WORKERS_AI"
+        : "EXTRACTIVE_SEARCH";
+  const id = s.uid(),
+    timestamp = s.now();
+  const provenance = rag?.documentIds;
+  const r = await s.db().batch([
+    s.statement(
+      `INSERT INTO tutor_messages(id,thread_id,request_id,question,answer,citations,mode,created_at)
+    SELECT ?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM tutor_threads WHERE id=? AND user_id=? AND version=?)
+    AND (SELECT count(*) FROM tutor_messages WHERE thread_id=?)<100
+    AND (SELECT count(*) FROM tutor_messages m JOIN tutor_threads t ON t.id=m.thread_id WHERE t.user_id=? AND m.created_at>=?)<20`,
+      id,
+      thread.id,
+      requestId,
+      question,
+      answer,
+      JSON.stringify(citations),
+      mode,
+      timestamp,
+      thread.id,
+      u.id,
+      b.version,
+      thread.id,
+      u.id,
+      dayStart,
+    ),
+    ...(provenance
+      ? [
+          s.statement(
+            `INSERT INTO tutor_message_sources(message_id,document_ids)
+       SELECT id,? FROM tutor_messages WHERE id=?`,
+            JSON.stringify(provenance),
+            id,
+          ),
+        ]
+      : []),
+    s.statement(
+      `UPDATE tutor_threads SET title=CASE WHEN title='Cuộc trò chuyện mới' THEN ? ELSE title END,version=version+1,updated_at=?
+    WHERE id=? AND user_id=? AND version=? AND EXISTS(SELECT 1 FROM tutor_messages WHERE id=?)`,
+      question.slice(0, 100),
+      timestamp,
+      thread.id,
+      u.id,
+      b.version,
+      id,
+    ),
+  ]);
+  if (
+    !r[0].meta.changes &&
+    (
+      await s.one(
+        "SELECT count(*) n FROM tutor_messages m JOIN tutor_threads t ON t.id=m.thread_id WHERE t.user_id=? AND m.created_at>=?",
         u.id,
         dayStart,
-      ),
-      s.statement(
-        `UPDATE tutor_threads SET title=CASE WHEN title='Cuộc trò chuyện mới' THEN ? ELSE title END,version=version+1,updated_at=?
-      WHERE id=? AND user_id=? AND version=? AND EXISTS(SELECT 1 FROM tutor_messages WHERE id=?)`,
-        question.slice(0, 100),
-        timestamp,
-        thread.id,
-        u.id,
-        b.version,
-        id,
-      ),
-    ]);
-    if (
-      !r[0].meta.changes &&
-      (
-        await s.one(
-          "SELECT count(*) n FROM tutor_messages m JOIN tutor_threads t ON t.id=m.thread_id WHERE t.user_id=? AND m.created_at>=?",
-          u.id,
-          dayStart,
-        )
-      ).n >= 20
-    )
-      s.fail(
-        429,
-        "Bạn đã dùng hết 20 lượt hỏi đáp hôm nay. Hạn mức đặt lại lúc 00:00 UTC.",
-      );
-    if (!r[0].meta.changes)
-      s.fail(
-        409,
-        "Cuộc trò chuyện vừa thay đổi hoặc đã đủ 100 lượt. Hãy tải lại rồi thử tiếp.",
-      );
-    return s.json(await threadView(s, await ownThread(s, u, thread.id)), 201);
-  } finally {
-    await s.env.AI?.release(s, u, requestId);
-  }
+      )
+    ).n >= 20
+  )
+    s.fail(
+      429,
+      "Bạn đã dùng hết 20 lượt hỏi đáp hôm nay. Hạn mức đặt lại lúc 00:00 UTC.",
+    );
+  if (!r[0].meta.changes)
+    s.fail(
+      409,
+      "Cuộc trò chuyện vừa thay đổi hoặc đã đủ 100 lượt. Hãy tải lại rồi thử tiếp.",
+    );
+  return s.json(await threadView(s, await ownThread(s, u, thread.id)), 201);
 }

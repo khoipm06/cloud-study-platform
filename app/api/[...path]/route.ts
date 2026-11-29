@@ -1,3 +1,8 @@
+import { boundedText, RequestBodyTooLarge } from "../../../lib/request-body";
+import {
+  walletTopupsRead,
+  walletTopupsWrite,
+} from "../../../lib/wallet-topups";
 import {
   authPublic,
   authRead,
@@ -131,7 +136,9 @@ async function identity(req: Request) {
   const path = new URL(req.url).pathname.replace(/^\/api\//, "").split("/");
   const local = await passwordIdentity(services(), req);
   if (local) return normalizeMemberRole(local);
-  const service = await env.AUTH_SERVICE?.(services(), req, path);
+  const service =
+    env.ADMIN_SURFACE !== "private" &&
+    (await env.AUTH_SERVICE?.(services(), req, path));
   if (service) return normalizeMemberRole(service);
   return fail(401, "Đăng nhập để tiếp tục học.");
 }
@@ -399,7 +406,7 @@ async function attemptView(a: any, u: any) {
       a.status === "SUBMITTED" ? await recommendations(services(), u, a) : [],
   };
 }
-export function services() {
+function services() {
   return {
     one,
     all,
@@ -449,6 +456,13 @@ async function handler(req: Request) {
       );
     }
     const read = req.method === "GET";
+    if (env.ADMIN_SURFACE === "public" && path[0] === "admin")
+      fail(404, "Đường dẫn không tồn tại.");
+    if (
+      env.ADMIN_SURFACE === "private" &&
+      (/^passkey-/.test(path[0]) || path[0] === "catalog")
+    )
+      fail(404, "Đường dẫn không tồn tại.");
     if (!read) {
       if (req.headers.get("x-mo-hoc") !== "1")
         fail(403, "Thiếu xác nhận nguồn yêu cầu.");
@@ -536,6 +550,8 @@ async function handler(req: Request) {
       if (result) return result;
     }
     if (read) {
+      const topups = await walletTopupsRead(services(), req, path, u);
+      if (topups) return topups;
       const tutorResult = await tutorRead(services(), req, path, u);
       if (tutorResult) return tutorResult;
       const authResult = await authRead(services(), path, u);
@@ -565,6 +581,10 @@ async function handler(req: Request) {
     if (read && path[0] === "admin") {
       if (u.role !== "ADMIN") fail(403, "Chỉ quản trị viên có quyền truy cập.");
       return json({
+        user: { id: u.id, auth_provider: u.auth_provider },
+        courses: await all(
+          "SELECT id,title,hidden,version FROM courses ORDER BY title,id",
+        ),
         members: await all(
           "SELECT id,name,email,CASE WHEN role='ADMIN' THEN 'ADMIN' ELSE 'LEARNER' END role,blocked,is_mentor,version,created_at FROM members ORDER BY created_at DESC LIMIT 20",
         ),
@@ -610,7 +630,8 @@ async function handler(req: Request) {
       });
     }
     if (read) fail(404, "Đường dẫn không tồn tại.");
-    if (path[0] === "tutor-document") return await tutorUpload(services(), req, u);
+    if (path[0] === "tutor-document")
+      return await tutorUpload(services(), req, u);
     if (path[0] === "backup-import")
       return await portableBackupImport(services(), req, u);
     if (env.DIRECT_UPLOAD) {
@@ -677,10 +698,7 @@ async function handler(req: Request) {
       }
       return json({ id: fileId }, 201);
     }
-    if (Number(req.headers.get("content-length") || 0) > 524288)
-      fail(413, "Yêu cầu quá lớn.");
-    const raw = await req.text();
-    if (raw.length > 524288) fail(413, "Yêu cầu quá lớn.");
+    const raw = await boundedText(req, 524288);
     let b: any;
     try {
       b = JSON.parse(raw || "{}");
@@ -711,6 +729,8 @@ async function handler(req: Request) {
     if (reminderResult) return reminderResult;
     const socialResult = await socialWrite(services(), path, u, b);
     if (socialResult) return socialResult;
+    const topups = await walletTopupsWrite(services(), path, u, b);
+    if (topups) return topups;
     const market = await marketplaceWrite(services(), path, u, b);
     if (market) return market;
     const commerceResult = await commerceWrite(services(), path, u, b);
@@ -1155,6 +1175,8 @@ async function handler(req: Request) {
     fail(404, "Đường dẫn không tồn tại.");
   } catch (e) {
     if (e instanceof Failure) return json({ error: e.message }, e.status);
+    if (e instanceof RequestBodyTooLarge)
+      return json({ error: e.message }, 413);
     if (e instanceof Error && e.name === "PasswordBusy")
       return json({ error: e.message }, 503);
     console.error(

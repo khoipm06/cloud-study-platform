@@ -813,7 +813,10 @@ export const emailTokens = pgTable(
   (t) => [
     index("email_tokens_user").on(t.userId, t.purpose),
     index("email_tokens_expiry").on(t.expiresAt),
-    check("email_token_purpose", sql`${t.purpose} IN ('VERIFY','RESET')`),
+    check(
+      "email_token_purpose",
+      sql`${t.purpose} IN ('VERIFY','RESET','LOGIN')`,
+    ),
   ],
 );
 export const tutorThreads = pgTable(
@@ -936,5 +939,58 @@ export const courseReviewEvents = pgTable(
       "review_event_kind",
       sql`${t.kind} IN ('SUBMITTED','APPROVED','REJECTED','WITHDRAWN','ARCHIVED')`,
     ),
+  ],
+);
+
+export const walletTopups = pgTable(
+  "wallet_topups",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => members.id),
+    requestId: text("request_id").notNull(),
+    amountVnd: integer("amount_vnd").notNull(),
+    status: text("status").notNull().default("PENDING"),
+    createdAt: text("created_at").notNull(),
+    decidedAt: text("decided_at"),
+    decidedBy: text("decided_by").references(() => members.id),
+    reason: text("reason"),
+  },
+  (t) => [
+    uniqueIndex("wallet_topup_request").on(t.userId, t.requestId),
+    uniqueIndex("wallet_topup_pending_user")
+      .on(t.userId)
+      .where(sql`${t.status} = 'PENDING'`),
+    index("wallet_topup_status_time").on(t.status, t.createdAt),
+    check("wallet_topup_amount", sql`${t.amountVnd} BETWEEN 1 AND 1000000`),
+    check(
+      "wallet_topup_decision",
+      sql`
+      (${t.status} = 'PENDING' AND ${t.decidedAt} IS NULL AND ${t.decidedBy} IS NULL AND ${t.reason} IS NULL)
+      OR (${t.status} IN ('APPROVED','REJECTED') AND ${t.decidedAt} IS NOT NULL AND ${t.decidedBy} <> ${t.userId} AND ${t.decidedBy} IS NOT NULL AND ${t.reason} IS NOT NULL)
+    `,
+    ),
+  ],
+);
+
+export const tutorMessageSources = pgTable("tutor_message_sources", {
+  messageId: text("message_id")
+    .primaryKey()
+    .references(() => tutorMessages.id, { onDelete: "cascade" }),
+  documentIds: text("document_ids").notNull(),
+});
+
+export const tutorDeletions = pgTable(
+  "tutor_deletions",
+  {
+    kind: text("kind").notNull(),
+    id: text("id").notNull(),
+    threadId: text("thread_id").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.kind, t.id] }),
+    index("tutor_deletions_thread").on(t.threadId, t.kind),
+    check("tutor_deletion_kind", sql`${t.kind} IN ('THREAD','DOCUMENT')`),
   ],
 );

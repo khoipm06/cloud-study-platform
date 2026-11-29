@@ -460,6 +460,12 @@ locals {
     { name = "OPENAI_DISABLE_THINKING", value = tostring(var.openai_disable_thinking) },
     { name = "OPENAI_EMBEDDING_INPUT_TYPE", value = tostring(var.openai_embedding_input_type) }
   ]
+  http_environment = concat(local.environment, [
+    { name = "AUTH_CLIENT_IP_HEADER", value = local.use_cloudfront ? "cloudfront-viewer-address" : "x-mo-hoc-client-ip" },
+    ], var.require_private_admin ? [{ name = "ADMIN_SURFACE", value = "public" }] : [], var.ses_sender == "" ? [] : [
+    { name = "EMAIL_PROVIDER", value = "ses" },
+    { name = "EMAIL_FROM", value = var.ses_sender },
+  ])
   ecs_secrets = [for key, secret in aws_secretsmanager_secret.runtime : { name = key, valueFrom = secret.arn }]
 }
 resource "aws_ecs_task_definition" "app" {
@@ -470,14 +476,17 @@ resource "aws_ecs_task_definition" "app" {
   memory                   = "2048"
   execution_role_arn       = aws_iam_role.execution.arn
   task_role_arn            = aws_iam_role.task.arn
-  container_definitions = jsonencode([{ name = "app", image = "${aws_ecr_repository.app.repository_url}:${var.image_tag}", essential = true,
-    portMappings     = [{ containerPort = 3000 }], environment = local.environment, secrets = local.ecs_secrets,
+  container_definitions    = jsonencode([local.app_container])
+}
+locals {
+  app_container = { name = "app", image = "${aws_ecr_repository.app.repository_url}:${var.image_tag}", essential = true,
+    portMappings     = [{ containerPort = 3000 }], environment = local.http_environment, secrets = local.ecs_secrets,
     user             = "1001", readonlyRootFilesystem = false,
     healthCheck      = { command = ["CMD-SHELL", "wget -q -O /dev/null 'http://127.0.0.1:3000/api/health?probe=ready' || exit 1"], interval = 30, timeout = 5, retries = 3, startPeriod = 60 },
     logConfiguration = { logDriver = "awslogs", options = { "awslogs-group" = aws_cloudwatch_log_group.app.name, "awslogs-region" = var.aws_region, "awslogs-stream-prefix" = "app" } }
-  }])
-
+  }
 }
+
 resource "aws_ecs_service" "app" {
   name                              = var.name
   cluster                           = aws_ecs_cluster.main.id

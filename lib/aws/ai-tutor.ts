@@ -13,17 +13,26 @@ export type Chunk = {
 const hash = (text: string) => createHash("sha256").update(text).digest("hex");
 
 export async function reserveTutorRequest(s: any, u: any, requestId: string) {
-  const day = s.now().slice(0, 10),
-    dayStart = day + "T00:00:00.000Z";
+  const day = s.now().slice(0, 10);
+  const expires = new Date(
+    Date.parse(day + "T00:00:00.000Z") + 86400000,
+  ).toISOString();
   await s.db().transaction(async () => {
     await s.run(
-      "DELETE FROM ai_daily_reservations WHERE expires_at<?",
+      "DELETE FROM ai_daily_reservations WHERE user_id=? AND expires_at<=?",
+      u.id,
       s.now(),
     );
+    if (
+      await s.one(
+        "SELECT 1 FROM ai_daily_reservations WHERE user_id=? AND request_id=?",
+        u.id,
+        requestId,
+      )
+    )
+      s.fail(409, "Yêu cầu này đã được gửi. Hãy tải lại cuộc trò chuyện.");
     const count = await s.one(
-      `SELECT (SELECT count(*) FROM tutor_messages m JOIN tutor_threads t ON t.id=m.thread_id WHERE t.user_id=? AND m.created_at>=?) + (SELECT count(*) FROM ai_daily_reservations WHERE user_id=? AND day=?) n`,
-      u.id,
-      dayStart,
+      "SELECT count(*) n FROM ai_daily_reservations WHERE user_id=? AND day=?",
       u.id,
       day,
     );
@@ -37,7 +46,7 @@ export async function reserveTutorRequest(s: any, u: any, requestId: string) {
       u.id,
       requestId,
       day,
-      new Date(Date.now() + 60000).toISOString(),
+      expires,
     );
   }, "tutor-quota:" + u.id);
 }
@@ -152,7 +161,18 @@ export async function tutorAnswer(
         course_id: thread.course_id,
       });
     }
-    return { answer: result.answer.trim(), citations, mode: "RAG" };
+    return {
+      answer: result.answer.trim(),
+      citations,
+      mode: "RAG",
+      documentIds: [
+        ...new Set(
+          chunks.flatMap((chunk) =>
+            chunk.document_id ? [chunk.document_id] : [],
+          ),
+        ),
+      ],
+    };
   } catch {
     return null;
   }
@@ -164,7 +184,7 @@ export async function syncEmbeddings(s: any, courseId?: string) {
   const provider = new AiProvider(config),
     signal = AbortSignal.timeout(240000);
   const lessons = await s.all(
-    "SELECT l.id,l.course_id,l.title,l.content FROM lessons l WHERE NOT EXISTS(SELECT 1 FROM rag_chunks r WHERE r.lesson_id=l.id AND r.material_id IS NULL AND r.content_hash=encode(sha256(convert_to(l.content,'UTF8')),'hex') AND r.model=?)" +
+    "SELECT l.id,l.course_id,l.title,l.content FROM lessons l JOIN courses c ON c.id=l.course_id WHERE c.status='PUBLISHED' AND c.hidden=0 AND NOT EXISTS(SELECT 1 FROM rag_chunks r WHERE r.lesson_id=l.id AND r.material_id IS NULL AND r.content_hash=encode(sha256(convert_to(l.content,'UTF8')),'hex') AND r.model=?)" +
       (courseId ? " AND l.course_id=?" : "") +
       " ORDER BY l.id LIMIT 1000",
     provider.indexKey,
@@ -209,7 +229,7 @@ export async function syncEmbeddings(s: any, courseId?: string) {
     indexed++;
   }
   const materials = await s.all(
-    "SELECT m.*,l.course_id,l.title lesson_title FROM materials m JOIN lessons l ON l.id=m.lesson_id WHERE m.status='READY' AND m.mime='application/pdf' AND NOT EXISTS(SELECT 1 FROM rag_chunks r WHERE r.material_id=m.id AND r.content_hash=encode(sha256(convert_to(m.object_key||':'||m.version,'UTF8')),'hex') AND r.model=?)" +
+    "SELECT m.*,l.course_id,l.title lesson_title FROM materials m JOIN lessons l ON l.id=m.lesson_id JOIN courses c ON c.id=l.course_id WHERE c.status='PUBLISHED' AND c.hidden=0 AND m.status='READY' AND m.mime='application/pdf' AND NOT EXISTS(SELECT 1 FROM rag_chunks r WHERE r.material_id=m.id AND r.content_hash=encode(sha256(convert_to(m.object_key||':'||m.version,'UTF8')),'hex') AND r.model=?)" +
       (courseId ? " AND l.course_id=?" : "") +
       " ORDER BY m.id LIMIT 1000",
     provider.indexKey,

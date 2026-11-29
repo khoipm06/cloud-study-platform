@@ -1,22 +1,20 @@
 "use client";
 import { uploadFile } from "./direct-upload";
-import { AuthPage, PasswordSettings, LocalAccountReview } from "./auth-client";
+import { AuthPage, PasswordSettings } from "./auth-client";
 import { EmailVerificationStatus } from "./email-client";
 import {
   CertificatesPage,
   CertificateVerify,
-  CertificateAdmin,
 } from "./commerce-client";
 import {
   CourseEnrollment,
   CoursePrice,
   CourseReviewPanel,
   MarketLog,
-  ReviewQueue,
   courseStatus,
   formatVnd,
 } from "./marketplace-client";
-import { MessagesPage, FileReview } from "./social-client";
+import { MessagesPage } from "./social-client";
 import {
   lazy,
   Suspense,
@@ -47,7 +45,6 @@ import {
   Menu,
   SlidersHorizontal,
   PenLine,
-  ShieldCheck,
   LogOut,
   FileText,
   Download,
@@ -64,8 +61,6 @@ import {
   Presentation,
   LoaderCircle,
   ExternalLink,
-  Eye,
-  EyeOff,
   Archive,
   Save,
   ArrowLeft,
@@ -75,9 +70,9 @@ import {
   Award,
   Wallet,
   ClipboardList,
+  ShieldCheck,
 } from "lucide-react";
 import {
-  CategoryManager,
   DraftTools,
   FileBin,
   CourseReport,
@@ -85,23 +80,18 @@ import {
   BankPicker,
   VideoLesson,
   Pagination,
-  AuditHistory,
-  Maintenance,
 } from "./features-client";
 import { LabWorkspace } from "./lab-client";
 import { Result, QuizEditor } from "./quiz-client";
 import {
-  AccountManager,
   MentorHub,
   CourseQuizzes,
-  OperationsPanel,
   MaterialSearch,
 } from "./advanced-client";
 import {
   StudyPlanner,
   CommunityWorkspace,
   NotificationBell,
-  CommunityModeration,
 } from "./learning-client";
 import type { QuizAttempt } from "./dashboard-charts";
 import { studyWeek } from "@/lib/study-activity";
@@ -487,11 +477,11 @@ export default function App() {
     [courseLoading, setCourseLoading] = useState(false),
     [attempt, setAttempt] = useState<any>(null),
     [answers, setAnswers] = useState<Record<string, number>>({}),
-    [admin, setAdmin] = useState<any>(null),
     [note, setNote] = useState(""),
     [catalogPage, setCatalogPage] = useState(1),
     [catalog, setCatalog] = useState<any>(null),
     [catalogBusy, setCatalogBusy] = useState(false);
+  const mobileNavigation = useRef<HTMLDialogElement>(null);
   const [page, id, lessonId] = route.split("/");
   const u = state.user;
   const enrolled = state.courses.filter((c) => c.enrolled);
@@ -520,7 +510,7 @@ export default function App() {
         window.history.replaceState(null, "", "#wallet");
         setRoute("wallet");
       } else setRoute(hash || "home");
-      setMobile(false);
+      mobileNavigation.current?.close();
       setError("");
       setAttempt(null);
       setModal(null);
@@ -531,7 +521,15 @@ export default function App() {
     refresh()
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
-    return () => window.removeEventListener("hashchange", fn);
+    const narrow = window.matchMedia("(max-width: 640px)");
+    const handleResize = () => {
+      if (!narrow.matches) mobileNavigation.current?.close();
+    };
+    narrow.addEventListener("change", handleResize);
+    return () => {
+      window.removeEventListener("hashchange", fn);
+      narrow.removeEventListener("change", handleResize);
+    };
   }, []);
   useEffect(() => {
     if (!toast) return;
@@ -557,12 +555,6 @@ export default function App() {
       alive = false;
     };
   }, [page, id, u?.id]);
-  useEffect(() => {
-    if (page === "admin" && u?.role === "ADMIN")
-      api("admin")
-        .then(setAdmin)
-        .catch((e) => setError(e.message));
-  }, [page, u?.id]);
   useEffect(() => {
     if (current && page === "learn")
       setNote(
@@ -663,7 +655,6 @@ export default function App() {
     notes: "Ghi chú học tập",
     results: "Kết quả luyện tập",
     teach: "Khóa học do tôi tạo",
-    admin: "Quản trị hệ thống",
     course: "Chi tiết khóa học",
     learn: "Không gian học",
     edit: "Biên soạn khóa học",
@@ -696,100 +687,124 @@ export default function App() {
     nav(
       `learn/${c.id}/${c.last_lesson_id || c.lessons.find((l: any) => !l.completed)?.id || c.lessons[0]?.id}`,
     );
+  const closeNavigation = () => mobileNavigation.current?.close();
+  const openProfile = () => {
+    closeNavigation();
+    setModal({ type: "profile" });
+  };
+  const sidebarContent = (
+    <>
+      <a className="brand" href="#home" onClick={closeNavigation}>
+        <span className="brand-mark">
+          <BookOpen size={25} />
+        </span>
+        <b>Cloud study platform</b>
+      </a>
+      <nav aria-label="Điều hướng chính">
+        {menu.map(([key, label, Icon]) => (
+          <a
+            key={key}
+            href={`#${key}`}
+            onClick={closeNavigation}
+            aria-current={page === key ? "page" : undefined}
+            className={`nav-item ${page === key ? "selected" : ""}`}
+          >
+            <Icon size={19} />
+            <span>{label}</span>
+            {key === "my" && enrolled.length > 0 && (
+              <small>{enrolled.length}</small>
+            )}
+          </a>
+        ))}
+        {u && (
+          <a
+            href="#teach"
+            onClick={closeNavigation}
+            aria-current={page === "teach" ? "page" : undefined}
+            className={`nav-item teach-nav ${page === "teach" || page === "edit" ? "selected" : ""}`}
+          >
+            <PenLine size={19} />
+            <span>Khóa học do tôi tạo</span>
+          </a>
+        )}
+        {u?.role === "ADMIN" && (
+          <a className="nav-item" href="/admin" onClick={closeNavigation}>
+            <ShieldCheck size={19} aria-hidden="true" />
+            <span>Quản trị hệ thống</span>
+          </a>
+        )}
+      </nav>
+      <div className="sidebar-bottom">
+        {u ? (
+          <button className="profile" onClick={openProfile}>
+            <span className="avatar">
+              {firstName.slice(0, 1).toUpperCase()}
+            </span>
+            <span>
+              <b>{u.name.includes("@") ? firstName : u.name}</b>
+              <small>Cài đặt tài khoản</small>
+            </span>
+            <Settings size={17} />
+          </button>
+        ) : (
+          <a
+            className="profile"
+            href="#auth"
+            aria-current={page === "auth" ? "page" : undefined}
+            onClick={closeNavigation}
+          >
+            <span className="avatar">
+              <GraduationCap size={20} />
+            </span>
+            <span>
+              <b>Đăng nhập</b>
+              <small>Lưu tiến độ học</small>
+            </span>
+            <ArrowRight size={17} />
+          </a>
+        )}
+      </div>
+    </>
+  );
   return (
     <div className="app-shell">
-      <aside className={`sidebar ${mobile ? "open" : ""}`}>
-        <button className="brand" onClick={() => nav("home")}>
-          <span className="brand-mark">
-            <BookOpen size={25} />
-          </span>
-          <b>Cloud study platform</b>
+      <aside className="sidebar desktop-sidebar">{sidebarContent}</aside>
+      <dialog
+        className="sidebar mobile-sidebar"
+        id="mobile-navigation"
+        aria-label="Điều hướng"
+        ref={mobileNavigation}
+        onClose={() => setMobile(false)}
+        onClick={(e) => {
+          if (e.target !== e.currentTarget) return;
+          const bounds = e.currentTarget.getBoundingClientRect();
+          if (e.clientX < bounds.left || e.clientX > bounds.right) {
+            closeNavigation();
+          }
+        }}
+      >
+        <button
+          className="icon-btn mobile-sidebar-close"
+          type="button"
+          onClick={closeNavigation}
+          aria-label="Đóng điều hướng"
+        >
+          <X size={20} />
         </button>
-        <div className="workspace-label">KHÔNG GIAN CỦA BẠN</div>
-        <nav>
-          {menu.map(([key, label, C]) => (
-            <button
-              key={key}
-              onClick={() => nav(key)}
-              className={`nav-item ${page === key ? "selected" : ""}`}
-            >
-              <C size={19} />
-              <span>{label}</span>
-              {key === "my" && enrolled.length > 0 && (
-                <small>{enrolled.length}</small>
-              )}
-            </button>
-          ))}
-        </nav>
-        {u && (
-          <>
-            <div className="workspace-label management-label">QUẢN LÝ</div>
-            <button
-              className={`nav-item ${page === "teach" || page === "edit" ? "selected" : ""}`}
-              onClick={() => nav("teach")}
-            >
-              <PenLine size={19} />
-              <span>Khóa học do tôi tạo</span>
-            </button>
-            {u.role === "ADMIN" && (
-              <button
-                className={`nav-item ${page === "admin" ? "selected" : ""}`}
-                onClick={() => nav("admin")}
-              >
-                <ShieldCheck size={19} />
-                <span>Quản trị viên</span>
-              </button>
-            )}
-          </>
-        )}
-        <div className="sidebar-bottom">
-          <div className="little-note">
-            <span>✳</span>
-            <p>
-              Điều lớn lao bắt đầu
-              <br />
-              từ một bài học nhỏ.
-            </p>
-          </div>
-          {u ? (
-            <button
-              className="profile"
-              onClick={() => setModal({ type: "profile" })}
-            >
-              <span className="avatar">
-                {firstName.slice(0, 1).toUpperCase()}
-              </span>
-              <span>
-                <b>{u.name.includes("@") ? firstName : u.name}</b>
-                <small>
-                  {u.role === "ADMIN" ? "Quản trị viên" : "Người dùng"}
-                </small>
-              </span>
-              <Settings size={17} />
-            </button>
-          ) : (
-            <a className="profile" href="#auth" target="_top">
-              <span className="avatar">
-                <GraduationCap size={20} />
-              </span>
-              <span>
-                <b>Chào người học mới</b>
-                <small>Đăng nhập để lưu tiến độ</small>
-              </span>
-              <ArrowRight size={17} />
-            </a>
-          )}
-        </div>
-      </aside>
-      {mobile && (
-        <div className="sidebar-overlay" onClick={() => setMobile(false)} />
-      )}
+        {sidebarContent}
+      </dialog>
       <div className="main-shell">
         <header className="topbar">
           <button
             className="icon-btn mobile-menu"
-            onClick={() => setMobile(!mobile)}
+            type="button"
+            onClick={() => {
+              mobileNavigation.current?.showModal();
+              setMobile(true);
+            }}
             aria-label="Mở điều hướng"
+            aria-controls="mobile-navigation"
+            aria-expanded={mobile}
           >
             <Menu />
           </button>
@@ -807,24 +822,27 @@ export default function App() {
             <Search size={17} />
             <input
               aria-label="Tìm khóa học"
-              placeholder="Bạn muốn học gì hôm nay?"
+              placeholder="Tìm khóa học"
+              enterKeyHint="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
             <kbd>↵</kbd>
           </form>
           <NotificationBell user={u} />
-          <button
-            className="top-avatar"
-            aria-label="Hồ sơ cá nhân"
-            onClick={() => (u ? setModal({ type: "profile" }) : nav("auth"))}
-          >
-            {u ? (
-              firstName.slice(0, 1).toUpperCase()
-            ) : (
-              <GraduationCap size={20} />
-            )}
-          </button>
+          {(u || page !== "auth") && (
+            <button
+              className="top-avatar"
+              aria-label={u ? "Cài đặt tài khoản" : "Đăng nhập"}
+              onClick={() => (u ? openProfile() : nav("auth"))}
+            >
+              {u ? (
+                firstName.slice(0, 1).toUpperCase()
+              ) : (
+                <GraduationCap size={20} />
+              )}
+            </button>
+          )}
         </header>
         <main>
           {error && (
@@ -2332,6 +2350,7 @@ export default function App() {
               {page === "report" && <CourseReport courseId={id} />}
               {page === "auth" && (
                 <AuthPage
+                  key={id === "verify" || id === "reset" ? id : "auth"}
                   onDone={async () => {
                     await refresh();
                     nav("home");
@@ -2371,94 +2390,23 @@ export default function App() {
                   postId={lessonId}
                 />
               )}
-              {page === "admin" &&
-                (u?.role === "ADMIN" ? (
-                  <>
-                    <div className="page-title-row">
-                      <div>
-                        <div className="eyebrow">VẬN HÀNH KHÔNG GIAN HỌC</div>
-                        <h1>Quản trị hệ thống</h1>
-                        <p>
-                          Quản lý tài khoản, nội dung và xem lịch sử thao tác.
-                        </p>
-                      </div>
-                    </div>
-                    <div className="admin-stats">
-                      {[
-                        [admin?.stats?.users || 0, "Người dùng"],
-                        [admin?.stats?.enrollments || 0, "Lượt tham gia"],
-                        [admin?.stats?.quizzes || 0, "Quiz đã nộp"],
-                      ].map(([n, t]) => (
-                        <div className="panel" key={t}>
-                          <strong>{n}</strong>
-                          <span>{t}</span>
-                        </div>
-                      ))}
-                    </div>
-                    <ReviewQueue />
-                    <AccountManager onChanged={refresh} />
-                    <LocalAccountReview />
-                    <section className="panel table-scroll section">
-                      <div className="panel-heading">
-                        <h2>Hiển thị khóa học</h2>
-                      </div>
-                      <table>
-                        <thead>
-                          <tr>
-                            <th>Khóa học</th>
-                            <th>Hiển thị</th>
-                            <th />
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {state.courses.map((c) => (
-                            <tr key={c.id}>
-                              <td>
-                                <b>{c.title}</b>
-                              </td>
-                              <td>{c.hidden ? "Đang ẩn" : "Bình thường"}</td>
-                              <td>
-                                <button
-                                  className="text-btn"
-                                  disabled={busy}
-                                  onClick={() =>
-                                    setModal({ type: "moderate", value: c })
-                                  }
-                                >
-                                  {c.hidden ? (
-                                    <Eye size={16} />
-                                  ) : (
-                                    <EyeOff size={16} />
-                                  )}{" "}
-                                  {c.hidden ? "Hiện khóa" : "Ẩn khóa"}
-                                </button>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </section>
-                    <CategoryManager onChanged={refresh} />
-                    <AuditHistory key={admin?.audit?.[0]?.id || "empty"} />
-                    <Maintenance />
-                    <CommunityModeration />
-                    <OperationsPanel onChanged={refresh} />
-                    <CertificateAdmin />
-                    <FileReview />
-                  </>
-                ) : (
-                  <Blank
-                    title="Không có quyền truy cập"
-                    body="Khu vực này chỉ dành cho quản trị viên."
-                  />
-                ))}
+              {!heading[page] && (
+                <Blank
+                  title="Không tìm thấy trang"
+                  body="Kiểm tra lại đường dẫn hoặc quay về trang tổng quan."
+                  action={
+                    <a className="btn primary" href="#home">
+                      Về tổng quan
+                    </a>
+                  }
+                />
+              )}
             </>
           )}
           <footer className="footer">
             <span>
               <BookOpen size={14} /> Cloud study platform
             </span>
-            <span>Đồ án nền tảng học tập · MVP 1.7.1</span>
           </footer>
         </main>
       </div>
@@ -2487,17 +2435,13 @@ export default function App() {
                       ? "Thử sức với quiz"
                       : modal.type === "result"
                         ? "Kết quả luyện tập"
-                        : modal.type === "moderate"
-                          ? "Kiểm duyệt khóa học"
-                          : modal.type === "submit-quiz"
-                            ? "Xác nhận nộp bài"
-                            : modal.type === "archive"
-                              ? "Lưu trữ khóa học"
-                              : modal.type === "removefile"
-                                ? "Gỡ tài liệu"
-                                : modal.type === "member"
-                                  ? "Quản lý tài khoản"
-                                  : "Lưu hành trình của bạn"
+                        : modal.type === "submit-quiz"
+                          ? "Xác nhận nộp bài"
+                          : modal.type === "archive"
+                            ? "Lưu trữ khóa học"
+                            : modal.type === "removefile"
+                              ? "Gỡ tài liệu"
+                              : "Lưu hành trình của bạn"
           }
           onClose={() => setModal(null)}
         >
@@ -2930,45 +2874,6 @@ export default function App() {
               </div>
             </>
           )}
-          {modal.type === "moderate" && (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                const f = new FormData(e.currentTarget);
-                mutate(async () => {
-                  await api("moderate", {
-                    course_id: modal.value.id,
-                    hidden: !modal.value.hidden,
-                    version: modal.value.version,
-                    reason: f.get("reason"),
-                  });
-                  await refresh();
-                  setAdmin(await api("admin"));
-                  setModal(null);
-                  setToast("Đã cập nhật hiển thị khóa học.");
-                });
-              }}
-            >
-              <p>
-                {modal.value.hidden ? "Hiện lại" : "Ẩn"} khóa “
-                {modal.value.title}”.
-              </p>
-              <label>
-                Lý do kiểm duyệt
-                <textarea
-                  name="reason"
-                  required
-                  minLength={5}
-                  maxLength={1000}
-                />
-              </label>
-              <div className="modal-actions">
-                <button className="btn primary" disabled={busy}>
-                  Lưu thay đổi
-                </button>
-              </div>
-            </form>
-          )}
           {modal.type === "archive" && (
             <>
               <p>
@@ -3037,57 +2942,6 @@ export default function App() {
                 </button>
               </div>
             </>
-          )}
-          {modal.type === "member" && (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                const f = new FormData(e.currentTarget);
-                mutate(async () => {
-                  await api("member-update", {
-                    id: modal.value.id,
-                    role: f.get("role"),
-                    blocked: f.get("blocked") === "1",
-                    reason: f.get("reason"),
-                  });
-                  setAdmin(await api("admin"));
-                  setModal(null);
-                  setToast("Đã cập nhật tài khoản.");
-                });
-              }}
-            >
-              <p>{modal.value.name}</p>
-              <label>
-                Vai trò
-                <select name="role" defaultValue={modal.value.role}>
-                  <option value="LEARNER">Người dùng</option>
-                </select>
-              </label>
-              <label>
-                Trạng thái
-                <select
-                  name="blocked"
-                  defaultValue={String(modal.value.blocked)}
-                >
-                  <option value="0">Hoạt động</option>
-                  <option value="1">Tạm khóa</option>
-                </select>
-              </label>
-              <label>
-                Lý do thay đổi
-                <textarea
-                  name="reason"
-                  minLength={5}
-                  maxLength={1000}
-                  required
-                />
-              </label>
-              <div className="modal-actions">
-                <button className="btn primary" disabled={busy}>
-                  Lưu thay đổi
-                </button>
-              </div>
-            </form>
           )}
         </Modal>
       )}

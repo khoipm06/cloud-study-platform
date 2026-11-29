@@ -43,6 +43,13 @@
       "when": 1795906346914,
       "tag": "0005_passkeys",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795944308902,
+      "tag": "0006_account_portal",
+      "breakpoints": true
     }
   ]
 }
