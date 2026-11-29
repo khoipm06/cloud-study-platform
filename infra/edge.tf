@@ -1,12 +1,12 @@
 resource "aws_acm_certificate" "edge" {
-  count             = local.has_custom_domain ? 1 : 0
+  count             = local.cloudfront_managed_certificate ? 1 : 0
   provider          = aws.edge
   domain_name       = var.domain_name
   validation_method = "DNS"
   lifecycle { create_before_destroy = true }
 }
 resource "aws_route53_record" "certificate" {
-  for_each = local.has_custom_domain ? { for option in aws_acm_certificate.edge[0].domain_validation_options : option.domain_name => option } : {}
+  for_each = local.cloudfront_managed_certificate ? { for option in aws_acm_certificate.edge[0].domain_validation_options : option.domain_name => option } : {}
   zone_id  = var.zone_id
   name     = each.value.resource_record_name
   type     = each.value.resource_record_type
@@ -14,7 +14,7 @@ resource "aws_route53_record" "certificate" {
   ttl      = 60
 }
 resource "aws_acm_certificate_validation" "edge" {
-  count                   = local.has_custom_domain ? 1 : 0
+  count                   = local.cloudfront_managed_certificate ? 1 : 0
   provider                = aws.edge
   certificate_arn         = aws_acm_certificate.edge[0].arn
   validation_record_fqdns = [for record in aws_route53_record.certificate : record.fqdn]
@@ -173,13 +173,13 @@ resource "aws_cloudfront_distribution" "app" {
   }
   viewer_certificate {
     cloudfront_default_certificate = !local.has_custom_domain
-    acm_certificate_arn            = local.has_custom_domain ? aws_acm_certificate_validation.edge[0].certificate_arn : null
+    acm_certificate_arn            = local.cloudfront_managed_certificate ? aws_acm_certificate_validation.edge[0].certificate_arn : (local.has_custom_domain ? var.cloudfront_certificate_arn : null)
     ssl_support_method             = local.has_custom_domain ? "sni-only" : null
     minimum_protocol_version       = local.has_custom_domain ? "TLSv1.2_2021" : "TLSv1"
   }
 }
 resource "aws_route53_record" "app" {
-  count   = local.has_custom_domain ? 1 : 0
+  count   = local.cloudfront_route53 ? 1 : 0
   zone_id = var.zone_id
   name    = var.domain_name
   type    = "A"

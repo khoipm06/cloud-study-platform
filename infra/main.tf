@@ -42,6 +42,15 @@ variable "api_gateway_certificate_arn" {
   default     = ""
   description = "Validated ACM certificate in the API Gateway region."
 }
+variable "cloudfront_certificate_arn" {
+  type        = string
+  default     = ""
+  description = "Issued ACM certificate in us-east-1 for the CloudFront hostname."
+  validation {
+    condition     = var.cloudfront_certificate_arn == "" || can(regex("^arn:[^:]+:acm:us-east-1:[0-9]{12}:certificate/.+$", var.cloudfront_certificate_arn))
+    error_message = "CloudFront requires an ACM certificate ARN in us-east-1."
+  }
+}
 variable "github_repository" {
   type        = string
   description = "Repository segment of the GitHub OIDC subject, including owner and repository IDs when the immutable format is enabled."
@@ -77,12 +86,14 @@ variable "force_destroy_bucket" {
 data "aws_availability_zones" "available" { state = "available" }
 data "aws_caller_identity" "current" {}
 locals {
-  azs               = slice(data.aws_availability_zones.available.names, 0, 2)
-  use_cloudfront    = var.edge_mode == "cloudfront"
-  has_custom_domain = local.use_cloudfront && var.domain_name != "" && var.zone_id != ""
-  api_custom_domain = !local.use_cloudfront && var.domain_name != "" && var.api_gateway_certificate_arn != ""
-  effective_origin  = local.has_custom_domain || local.api_custom_domain ? "https://${var.domain_name}" : (local.use_cloudfront ? "https://${aws_cloudfront_distribution.app[0].domain_name}" : aws_apigatewayv2_api.app[0].api_endpoint)
-  secrets           = toset(["DATABASE_URL", "BACKUP_ENCRYPTION_KEY", "VAPID_PRIVATE_JWK", "MCP_SIGNING_KEY", "GEMINI_API_KEY", "OPENAI_API_KEY", "JUDGE0_TOKEN", "EMAIL_GATEWAY_TOKEN", "AV_SCAN_TOKEN"])
+  azs                            = slice(data.aws_availability_zones.available.names, 0, 2)
+  use_cloudfront                 = var.edge_mode == "cloudfront"
+  cloudfront_route53             = local.use_cloudfront && var.domain_name != "" && var.zone_id != ""
+  cloudfront_managed_certificate = local.cloudfront_route53 && var.cloudfront_certificate_arn == ""
+  has_custom_domain              = local.use_cloudfront && var.domain_name != "" && (local.cloudfront_route53 || var.cloudfront_certificate_arn != "")
+  api_custom_domain              = !local.use_cloudfront && var.domain_name != "" && var.api_gateway_certificate_arn != ""
+  effective_origin               = local.has_custom_domain || local.api_custom_domain ? "https://${var.domain_name}" : (local.use_cloudfront ? "https://${aws_cloudfront_distribution.app[0].domain_name}" : aws_apigatewayv2_api.app[0].api_endpoint)
+  secrets                        = toset(["DATABASE_URL", "BACKUP_ENCRYPTION_KEY", "VAPID_PRIVATE_JWK", "MCP_SIGNING_KEY", "GEMINI_API_KEY", "OPENAI_API_KEY", "JUDGE0_TOKEN", "EMAIL_GATEWAY_TOKEN", "AV_SCAN_TOKEN"])
 }
 resource "aws_vpc" "main" {
   cidr_block           = "10.40.0.0/16"

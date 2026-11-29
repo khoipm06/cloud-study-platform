@@ -26,6 +26,8 @@ Database bootstrap and initial seeding are explicit operator actions. Routine de
 
 ## Custom domain and passkeys
 
+For CloudFront with external DNS, request a public ACM certificate in `us-east-1` and publish its validation CNAME. Set `domain_name` and `cloudfront_certificate_arn` after issuance. After the distribution deploys the alias, point the hostname at the `cloudfront_domain` output. Update the production `APP_URL` and deploy the task definition with the same origin. Confirm HTTPS and sign-in on the canonical hostname before retiring an existing edge.
+
 For API Gateway, request a public ACM certificate in `aws_region` for your hostname. Publish the certificate validation CNAME at your DNS provider and keep it for renewal. After ACM reports `ISSUED`, set `domain_name` and `api_gateway_certificate_arn` in Terraform. Set `zone_id` only if Route 53 manages the public zone. For an external DNS provider, point the hostname at the `api_gateway_dns_target` output. On Cloudflare, use a DNS-only CNAME for the initial cutover.
 
 The custom hostname becomes `APP_ORIGIN` for same-origin requests and signed upload CORS. Deploy the new Terraform app task definition, then verify the site using the custom hostname and set the GitHub `APP_URL` variable to match. Set `passkeys_enabled = true` once the canonical HTTPS hostname is ready. Each passkey is scoped to its hostname. To add one, sign in with your password and open your profile.
