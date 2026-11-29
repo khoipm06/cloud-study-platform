@@ -64,11 +64,15 @@ Set `ses_sender` to the sender address after approval. Terraform grants the appl
 
 ## Private administration
 
-Provide an existing VPN that routes to the application VPC and its security group or routed client CIDRs. The VPN's DNS resolver must resolve the private hosted zone. Provide a hostname in that zone, an ACM server certificate for it in the application's region, and a versioned PEM bundle for client certificate verification under `pki/` in the application's S3 bucket. Use a CA dedicated to issuing administrator client certificates. Supply a versioned PEM revocation list as `admin_access.crl` and update it after revoking client certificates.
+Provide an existing VPN that routes to the application VPC and its security group or routed client CIDRs. The VPN's DNS resolver must resolve the private hosted zone. Alternatively, set `admin_vpn` with a regional ACM VPN server certificate ARN and a nonoverlapping client CIDR. Terraform provisions AWS Client VPN with certificate authentication, split tunneling, private DNS and associations in both application subnets. Issue VPN clients from the VPN server's CA. [AWS Client VPN mutual authentication](https://docs.aws.amazon.com/vpn/latest/clientvpn-admin/mutual.html)
+
+Provide a private administration hostname, an ACM server certificate for it in the application's region, and a versioned PEM bundle for ALB client certificate verification under `pki/` in the application's S3 bucket. Use a separate CA for the ALB client certificates. Supply a versioned PEM revocation list as `admin_access.crl` and update it after revoking client certificates.
 
 Set `admin_access` with the private DNS, certificate, S3 and security group values. The internal load balancer admits HTTPS only from the specified VPN sources. Its HTTPS listener verifies client certificates and serves a dedicated Fargate service. Set the GitHub production variable `ECS_ADMIN_SERVICE` to the Terraform `admin_service` output. From the VPN, verify certificate denial without a valid client certificate and sign in with an active administrator account using a valid one. Confirm learners cannot enter, then set `require_private_admin = true` and deploy. Verify the public origin rejects administrator credentials and the admin API while the private origin still works. Administrator sessions are scoped to the private service and expire after one hour. [ALB mutual TLS](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/mutual-authentication.html).
 
 Until private access is required, existing administrator accounts can use `/admin` on the learner origin. The server checks the session and administrator role before rendering the page. Requiring private access closes that route and the administrative API to public sessions.
+
+To provision an administrator while an owner already exists, run the one-shot owner provisioning task with `OWNER_MODE=stage`. Verify the new administrator's access through the VPN and mTLS before changing the owner or retiring existing credentials.
 
 The learner wallet accepts one pending simulated top-up at a time. Approval credits the ledger once and records the deciding administrator. The workflow does not collect payment.
 

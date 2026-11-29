@@ -4,6 +4,7 @@ import { postgresDatabase } from "../lib/aws/postgres";
 const email = process.env.OWNER_EMAIL?.trim().toLowerCase();
 const name = process.env.OWNER_NAME?.trim();
 const password = process.env.OWNER_PASSWORD;
+const stageAdministrator = process.env.OWNER_MODE === "stage";
 if (!email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
   throw Error("Set OWNER_EMAIL to the administrator's email address");
 if (!name || name.length < 2 || name.length > 80)
@@ -21,7 +22,7 @@ try {
       )
       .first<{ email: string }>();
     if (owner?.email === email) return;
-    if (owner)
+    if (owner && !stageAdministrator)
       throw Error("An existing owner requires an explicit ownership transfer");
     const duplicate = await db
       .prepare(
@@ -43,10 +44,20 @@ try {
           "INSERT INTO auth_accounts(user_id,email,password_hash,status,created_at) VALUES(?,?,?,'ACTIVE',?)",
         )
         .bind(id, email, hash, now),
-      db.prepare("INSERT INTO settings(key,value) VALUES('owner',?)").bind(id),
+      ...(!owner
+        ? [
+            db
+              .prepare("INSERT INTO settings(key,value) VALUES('owner',?)")
+              .bind(id),
+          ]
+        : []),
     ]);
   });
-  console.log("Production owner is provisioned.");
+  console.log(
+    stageAdministrator
+      ? "Administrator is provisioned."
+      : "Production owner is provisioned.",
+  );
 } finally {
   await db.pool.end();
 }

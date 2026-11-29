@@ -1,4 +1,4 @@
-# Mở học 1.6.1 — Thanh toán mô phỏng
+# Cloud Study Platform 1.6.1 — Thanh toán mô phỏng
 
 Người học tạo đơn từ khóa có giá rồi chọn thành công, thất bại hoặc hủy ngay trong ứng dụng. Giao diện yêu cầu xác nhận hiểu đây là mô phỏng, không thu tiền thật, không nhập thông tin ngân hàng và không chuyển sang cổng bên ngoài. Thành công mở quyền học ngay và cập nhật danh sách khóa đã ghi danh.
 

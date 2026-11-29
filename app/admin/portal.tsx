@@ -56,7 +56,7 @@ export function AdminPortal({ initial }: { initial?: AdminData }) {
   return (
     <main id="admin-content">
       <header className="page-title-row">
-        <h1>Quản trị Mở Học</h1>
+        <h1>Quản trị Cloud Study Platform</h1>
         <button
           className="btn secondary"
           type="button"

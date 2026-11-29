@@ -1,4 +1,4 @@
-# Mở học 1.5
+# Cloud Study Platform 1.5
 
 ## Thay đổi
 

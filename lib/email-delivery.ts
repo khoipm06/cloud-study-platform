@@ -64,15 +64,15 @@ export async function issueEmailToken(
       : origin + "/#auth/" + purpose.toLowerCase() + "/" + token;
   const content = {
     VERIFY: [
-      "Xác minh email Mở Học",
+      "Xác minh email Cloud Study Platform",
       "Mở liên kết và xác minh địa chỉ email trong 24 giờ. Tài khoản vẫn cần được duyệt.",
     ],
     RESET: [
-      "Đặt lại mật khẩu Mở Học",
+      "Đặt lại mật khẩu Cloud Study Platform",
       "Mở liên kết để đặt mật khẩu mới trong 30 phút.",
     ],
     LOGIN: [
-      "Liên kết đăng nhập Mở Học",
+      "Liên kết đăng nhập Cloud Study Platform",
       "Mở liên kết và xác nhận đăng nhập trong 15 phút.",
     ],
   }[purpose];

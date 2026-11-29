@@ -33,6 +33,7 @@ COPY --from=builder --chown=nextjs:nodejs /app/build ./scripts
 COPY --from=builder --chown=nextjs:nodejs /app/db/postgres/migrations ./db/postgres/migrations
 COPY --from=builder --chown=nextjs:nodejs /app/certs ./certs
 USER nextjs
+RUN --mount=type=bind,source=tests/document-converter.py,target=/tmp/document-converter.py /opt/document-tools/bin/python /tmp/document-converter.py
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 CMD wget -q -O /dev/null http://127.0.0.1:3000/api/health || exit 1
 CMD ["env", "HOSTNAME=0.0.0.0", "node", "server.js"]

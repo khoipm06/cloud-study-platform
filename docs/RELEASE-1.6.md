@@ -1,4 +1,4 @@
-# Mở học 1.6
+# Cloud Study Platform 1.6
 
 - Hỏi học liệu theo hội thoại, lưu lịch sử riêng theo khóa, trích đoạn có nguồn, tiếp tục/xóa và tránh gửi trùng. Chế độ EXTRACTIVE_SEARCH; chưa có mô hình AI sinh câu trả lời.
 - Xác minh email và reset bằng liên kết một lần qua gateway HTTP. Xác minh không tự duyệt tài khoản; reset hủy mọi phiên. Cấu hình gửi thật còn thiếu.
@@ -16,4 +16,4 @@ Database 1.5 áp dụng duy nhất `drizzle/0009_account_email_and_tutor.sql`. K
 
 Preview managed thiếu sites-previewd; chưa nghiệm thu UI có đăng nhập hoặc push trên thiết bị thật. Email dùng gateway HTTP giả lập trong test; lab/VNPay/scanner chưa có dịch vụ để chạy thật. Chưa diễn tập phục hồi trên cloud riêng hoặc đo tải.
 
-Ở lần đọc trạng thái Site trong đợt này, lịch “Vận hành Mở học hàng giờ” đang tắt; giữ nguyên, không tự bật lại. Chatbot AI chưa kết nối mô hình theo lựa chọn chưa dùng OpenAI Developers trước đó. Xem OPERATIONS.md để cấu hình gateway email và sử dụng gói di chuyển.
+Ở lần đọc trạng thái Site trong đợt này, lịch “Vận hành Cloud Study Platform hàng giờ” đang tắt; giữ nguyên, không tự bật lại. Chatbot AI chưa kết nối mô hình theo lựa chọn chưa dùng OpenAI Developers trước đó. Xem OPERATIONS.md để cấu hình gateway email và sử dụng gói di chuyển.

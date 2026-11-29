@@ -1,7 +1,7 @@
 variable "admin_access" {
   type = object({
     hostname              = string
-    private_zone_id       = string
+    private_zone_id       = optional(string, "")
     certificate_arn       = string
     ca_bundle_key         = string
     ca_bundle_version     = string
@@ -15,14 +15,14 @@ variable "admin_access" {
       can(regex("^[a-z0-9-]+(\\.[a-z0-9-]+)+$", var.admin_access.hostname)),
       startswith(var.admin_access.ca_bundle_key, "pki/"),
       var.admin_access.ca_bundle_version != "",
-      var.admin_access.vpn_security_group_id != null ? (
+      var.admin_vpn != null ? (var.admin_access.vpn_security_group_id == null && length(var.admin_access.vpn_cidrs) == 0) : var.admin_access.vpn_security_group_id != null ? (
         can(regex("^sg-[0-9a-f]+$", var.admin_access.vpn_security_group_id)) &&
         length(var.admin_access.vpn_cidrs) == 0
         ) : (
         length(var.admin_access.vpn_cidrs) > 0 &&
         alltrue([for cidr in var.admin_access.vpn_cidrs : can(cidrhost(cidr, 0)) && !endswith(cidr, "/0")])
       ),
-      var.admin_access.private_zone_id != "",
+      var.admin_vpn != null || var.admin_access.private_zone_id != "",
       var.admin_access.certificate_arn != "",
       var.admin_access.crl == null ? true : (startswith(var.admin_access.crl.key, "pki/") && var.admin_access.crl.version != ""),
     ])
@@ -60,9 +60,9 @@ resource "aws_lb_trust_store_revocation" "admin" {
 }
 
 resource "aws_vpc_security_group_ingress_rule" "admin_vpn" {
-  for_each                     = { for key, value in local.admin_access : key => value if value.vpn_security_group_id != null }
+  for_each                     = { for key, value in local.admin_access : key => value if value.vpn_security_group_id != null || var.admin_vpn != null }
   security_group_id            = aws_security_group.alb.id
-  referenced_security_group_id = each.value.vpn_security_group_id
+  referenced_security_group_id = var.admin_vpn != null ? aws_security_group.admin_vpn[each.key].id : each.value.vpn_security_group_id
   from_port                    = 443
   to_port                      = 443
   ip_protocol                  = "tcp"
@@ -149,18 +149,18 @@ resource "aws_lb_listener_rule" "admin_routes" {
 }
 
 data "aws_route53_zone" "admin" {
-  for_each = local.admin_access
+  for_each = var.admin_vpn == null ? local.admin_access : {}
   zone_id  = each.value.private_zone_id
 }
 
 resource "aws_route53_record" "admin" {
   for_each = local.admin_access
-  zone_id  = each.value.private_zone_id
+  zone_id  = var.admin_vpn != null ? aws_route53_zone.admin[each.key].zone_id : each.value.private_zone_id
   name     = each.value.hostname
   type     = "A"
   lifecycle {
     precondition {
-      condition     = data.aws_route53_zone.admin[each.key].private_zone
+      condition     = var.admin_vpn != null || try(data.aws_route53_zone.admin[each.key].private_zone, false)
       error_message = "The administration hostname must be in a private hosted zone."
     }
   }

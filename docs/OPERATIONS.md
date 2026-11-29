@@ -35,7 +35,7 @@ Tác vụ vận hành chỉ tạo tối đa một backup READY mỗi ngày UTC n
 
 ## Nhắc nền và tác vụ cloud
 
-Công cụ `run_operations` đã được gọi qua kết nối của Site, tạo backup thực tế READY 48 bản ghi ngày 02/11/2026 và đọc lại bằng `operations_status`. Lịch liên kết “Vận hành Mở học hàng giờ” đã từng bật, nhưng khi đọc trạng thái trong đợt 1.6 hiện đang tắt, timezone Asia/Ho_Chi_Minh, automation ID `Automation_e444c99626708191bdfc7ae1e7137c37`. Đã đọc lại lịch sử các lần chạy cloud: 18:32, 19:24 và 20:38 ngày 02/11/2026 (Asia/Ho_Chi_Minh) đều SUCCEEDED; bản sao lưu schema 2 READY. Không đo độ trễ scheduler và không thực hiện restore production.
+Công cụ `run_operations` đã được gọi qua kết nối của Site, tạo backup thực tế READY 48 bản ghi ngày 02/11/2026 và đọc lại bằng `operations_status`. Lịch liên kết “Vận hành Cloud Study Platform hàng giờ” đã từng bật, nhưng khi đọc trạng thái trong đợt 1.6 hiện đang tắt, timezone Asia/Ho_Chi_Minh, automation ID `Automation_e444c99626708191bdfc7ae1e7137c37`. Đã đọc lại lịch sử các lần chạy cloud: 18:32, 19:24 và 20:38 ngày 02/11/2026 (Asia/Ho_Chi_Minh) đều SUCCEEDED; bản sao lưu schema 2 READY. Không đo độ trễ scheduler và không thực hiện restore production.
 
 Dịch vụ lịch từ chối chu kỳ 5 phút và chỉ cho tối đa 1 lần/giờ. Vì vậy dùng lịch hàng giờ cho vận hành và tạo thông báo học đến hạn; nhắc nền không bảo đảm tới trước phiên 15 phút, có thể trễ gần một giờ. Trang mở vẫn cập nhật nhắc trong ứng dụng. Web Push đã có nhưng cần người học cấp quyền và bật từng thiết bị; chưa có email/SMS.
 
@@ -109,7 +109,7 @@ Cấu hình VAPID_SUBJECT qua công cụ quản lý môi trường. Trên hosted
 
 Trang quản trị có push_runtime.ok: probe ký/kiểm chữ ký và mã hóa ngay trong Worker, không gọi dịch vụ push và không gửi tới người dùng. Queue chỉ hiển thị tổng hợp theo trạng thái. Lỗi cấu hình push không chặn dọn tệp, hết hạn mentor và backup.
 
-Lịch chỉ kiểm tra hàng giờ, do đó push vẫn có thể đến trễ gần một giờ hoặc phiên quá ngắn có thể đã kết thúc trước lần tick nên không được push. Hệ điều hành còn có thể trì hoãn/chặn. .ics chứa alarm để ứng dụng lịch tự nhắc, nhưng người dùng phải nhập file và cho phép nhắc; không tự đồng bộ hay tự sửa lịch ngoài Mở học. File tuần yêu cầu phiên đăng nhập, giới hạn 93 ngày/1.000 phiên, chỉ lấy lịch của chính người học và không gồm ghi chú, email, link họp riêng.
+Lịch chỉ kiểm tra hàng giờ, do đó push vẫn có thể đến trễ gần một giờ hoặc phiên quá ngắn có thể đã kết thúc trước lần tick nên không được push. Hệ điều hành còn có thể trì hoãn/chặn. .ics chứa alarm để ứng dụng lịch tự nhắc, nhưng người dùng phải nhập file và cho phép nhắc; không tự đồng bộ hay tự sửa lịch ngoài Cloud Study Platform. File tuần yêu cầu phiên đăng nhập, giới hạn 93 ngày/1.000 phiên, chỉ lấy lịch của chính người học và không gồm ghi chú, email, link họp riêng.
 
 Trên iOS/iPadOS: thêm website vào Màn hình chính rồi mở ứng dụng đã thêm để bật push. Manifest standalone được cung cấp; không có chế độ học offline.
 

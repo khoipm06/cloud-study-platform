@@ -13,8 +13,8 @@ export async function publishStarterCurriculum(db: PostgresDatabase) {
     await db
       .prepare(
         `UPDATE members SET name=CASE id
-           WHEN 'demo-admin' THEN 'Quản trị Mở Học'
-           WHEN 'demo-instructor' THEN 'Ban biên soạn Mở Học'
+           WHEN 'demo-admin' THEN 'Quản trị Cloud Study Platform'
+           WHEN 'demo-instructor' THEN 'Ban biên soạn Cloud Study Platform'
            WHEN 'demo-learner' THEN 'Tài khoản khởi tạo'
          END, version=version+1
          WHERE (id='demo-admin' AND name='Demo ADMIN')
