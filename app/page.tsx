@@ -380,10 +380,12 @@ function Modal({
   title,
   children,
   onClose,
+  wide,
 }: {
   title: string;
   children: ReactNode;
   onClose: () => void;
+  wide?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -422,11 +424,11 @@ function Modal({
     <div
       className="modal-backdrop"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (!wide && e.target === e.currentTarget) onClose();
       }}
     >
       <div
-        className="modal"
+        className={wide ? "modal authoring-modal" : "modal"}
         ref={ref}
         role="dialog"
         aria-modal="true"
@@ -439,6 +441,70 @@ function Modal({
           </button>
         </div>
         {children}
+      </div>
+    </div>
+  );
+}
+
+function LessonFields({ lesson, draft }: { lesson?: Course; draft: boolean }) {
+  const [type, setType] = useState(lesson?.type || "TEXT");
+  const video = type === "VIDEO_LINK";
+  return (
+    <div className="authoring-columns">
+      <fieldset className="authoring-details">
+        <legend>Thông tin bài học</legend>
+        <label>
+          Tiêu đề
+          <input name="title" defaultValue={lesson?.title} required minLength={3} maxLength={150} />
+        </label>
+        <label>
+          Loại bài
+          <select name="type" value={type} onChange={(e) => setType(e.target.value)}>
+            <option value="TEXT">Bài đọc</option>
+            <option value="VIDEO_LINK">Bài video</option>
+          </select>
+        </label>
+        <label hidden={!video}>
+          Liên kết video HTTPS
+          <input
+            type="url"
+            name="video_url"
+            defaultValue={lesson?.video_url || ""}
+            placeholder="https://www.youtube.com/watch?v=…"
+            maxLength={2048}
+            pattern="https://.+"
+            required={video}
+            disabled={!video}
+          />
+        </label>
+        <label>
+          Thời lượng (phút)
+          <input type="number" name="minutes" min={1} max={180} defaultValue={lesson?.minutes ?? 10} required />
+        </label>
+        <label>
+          Điều kiện hoàn thành
+          <select name="required" defaultValue={String(lesson?.required ?? 1)} disabled={!draft}>
+            <option value="1">Bắt buộc</option>
+            <option value="0">Tự chọn</option>
+          </select>
+        </label>
+      </fieldset>
+      <div className="authoring-content">
+        <label>
+          {video ? "Nội dung bổ sung (không bắt buộc)" : "Nội dung bài học"}
+          <textarea
+            name="content"
+            defaultValue={lesson?.content}
+            required={!video}
+            minLength={video ? undefined : 20}
+            maxLength={100000}
+            aria-describedby="lesson-content-help"
+            placeholder={"Tiêu đề phần\nNội dung giải thích…\n\nPhần tiếp theo\nVí dụ và bài tập…"}
+          />
+        </label>
+        <p className="form-help" id="lesson-content-help">
+          {video ? "" : "Viết ít nhất 20 ký tự. "}Dùng dòng đầu làm tiêu đề và chừa một dòng trống giữa các phần.
+        </p>
       </div>
     </div>
   );
@@ -2028,23 +2094,16 @@ export default function App() {
                             setToast(message);
                           }}
                         />
-                        <CoursePrice
-                          course={current}
-                          onChanged={async () => {
-                            await loadCurrent();
-                            await refresh();
-                          }}
-                        />
                         <div className="editor-grid">
                           <section className="panel">
                             <div className="panel-heading">
                               <h2>Bài học ({current.lessons.length})</h2>
-                              {current.status === "DRAFT" && (
+                              {current.status === "DRAFT" && current.lessons.length > 0 && (
                                 <button
-                                  className="text-btn"
+                                  className="btn secondary"
                                   onClick={() => setModal({ type: "lesson" })}
                                 >
-                                  <Plus size={17} /> Thêm bài
+                                  <Plus size={17} /> Thêm bài học
                                 </button>
                               )}
                             </div>
@@ -2180,6 +2239,13 @@ export default function App() {
                             </p>
                           </aside>
                         </div>
+                        <CoursePrice
+                          course={current}
+                          onChanged={async () => {
+                            await loadCurrent();
+                            await refresh();
+                          }}
+                        />
                         <DraftTools
                           course={current}
                           onChanged={async () => {
@@ -2417,6 +2483,7 @@ export default function App() {
                               : "Lưu hành trình của bạn"
           }
           onClose={() => setModal(null)}
+          wide={["course", "lesson", "quiz-edit"].includes(modal.type)}
         >
           {error && (
             <div className="alert" role="alert">
@@ -2563,58 +2630,63 @@ export default function App() {
                 });
               }}
             >
-              <label>
-                Tên khóa học
-                <input
-                  name="title"
-                  defaultValue={modal.value?.title}
-                  required
-                  minLength={3}
-                  maxLength={150}
-                  placeholder="Ví dụ: Python cho người mới bắt đầu"
-                />
-              </label>
-              <label>
-                Mô tả
-                <textarea
-                  name="description"
-                  defaultValue={modal.value?.description}
-                  required
-                  minLength={10}
-                  maxLength={2000}
-                  placeholder="Người học sẽ làm được điều gì sau khóa học?"
-                />
-              </label>
-              <div className="form-row">
-                <label>
-                  Danh mục
-                  <select
-                    name="category"
-                    defaultValue={modal.value?.category || "Công nghệ"}
-                  >
-                    {Array.from(
-                      new Set([
-                        ...activeCategoryNames,
-                        ...(modal.value?.category
-                          ? [modal.value.category]
-                          : []),
-                      ]),
-                    ).map((c) => (
-                      <option key={c}>{c}</option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Cấp độ
-                  <select
-                    name="level"
-                    defaultValue={modal.value?.level || "Nhập môn"}
-                  >
-                    <option>Nhập môn</option>
-                    <option>Cơ bản</option>
-                    <option>Trung cấp</option>
-                  </select>
-                </label>
+              <div className="authoring-columns">
+                <fieldset className="authoring-details">
+                  <legend>Thông tin chung</legend>
+                  <label>
+                    Tên khóa học
+                    <input
+                      name="title"
+                      defaultValue={modal.value?.title}
+                      required
+                      minLength={3}
+                      maxLength={150}
+                      placeholder="Ví dụ: Python cho người mới bắt đầu"
+                    />
+                  </label>
+                  <label>
+                    Danh mục
+                    <select
+                      name="category"
+                      defaultValue={modal.value?.category || "Công nghệ"}
+                    >
+                      {Array.from(
+                        new Set([
+                          ...activeCategoryNames,
+                          ...(modal.value?.category
+                            ? [modal.value.category]
+                            : []),
+                        ]),
+                      ).map((c) => (
+                        <option key={c}>{c}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Cấp độ
+                    <select
+                      name="level"
+                      defaultValue={modal.value?.level || "Nhập môn"}
+                    >
+                      <option>Nhập môn</option>
+                      <option>Cơ bản</option>
+                      <option>Trung cấp</option>
+                    </select>
+                  </label>
+                </fieldset>
+                <div className="authoring-content">
+                  <label>
+                    Mô tả
+                    <textarea
+                      name="description"
+                      defaultValue={modal.value?.description}
+                      required
+                      minLength={10}
+                      maxLength={2000}
+                      placeholder="Người học sẽ làm được điều gì sau khóa học?"
+                    />
+                  </label>
+                </div>
               </div>
               <div className="modal-actions">
                 <button
@@ -2625,7 +2697,7 @@ export default function App() {
                   Hủy
                 </button>
                 <button className="btn primary" disabled={busy}>
-                  Lưu khóa học
+                  {busy ? "Đang lưu…" : "Lưu khóa học"}
                 </button>
               </div>
             </form>
@@ -2642,7 +2714,7 @@ export default function App() {
                     course_id: id,
                     id: modal.value?.id,
                     version: modal.value?.version,
-                    required: f.required === "1",
+                    required: String(f.required ?? modal.value?.required ?? 1) === "1",
                   });
                   await loadCurrent();
                   await refresh();
@@ -2651,75 +2723,7 @@ export default function App() {
                 });
               }}
             >
-              <label>
-                Tiêu đề
-                <input
-                  name="title"
-                  defaultValue={modal.value?.title}
-                  required
-                  minLength={3}
-                  maxLength={150}
-                />
-              </label>
-              <label>
-                Thời lượng đọc (phút)
-                <input
-                  type="number"
-                  name="minutes"
-                  min={1}
-                  max={180}
-                  defaultValue={modal.value?.minutes || 10}
-                  required
-                />
-              </label>
-              <div className="form-row">
-                <label>
-                  Loại bài
-                  <select
-                    name="type"
-                    defaultValue={modal.value?.type || "TEXT"}
-                  >
-                    <option value="TEXT">Bài đọc</option>
-                    <option value="VIDEO_LINK">Video liên kết</option>
-                  </select>
-                </label>
-                <label>
-                  Điều kiện hoàn thành
-                  <select
-                    name="required"
-                    defaultValue={String(modal.value?.required ?? 1)}
-                  >
-                    <option value="1">Bắt buộc</option>
-                    <option value="0">Tự chọn</option>
-                  </select>
-                </label>
-              </div>
-              <label>
-                URL video HTTPS (nếu là bài video)
-                <input
-                  type="url"
-                  name="video_url"
-                  defaultValue={modal.value?.video_url || ""}
-                  placeholder="https://www.youtube.com/watch?v=…"
-                  maxLength={2048}
-                />
-              </label>
-              <label>
-                Nội dung bài học
-                <textarea
-                  className="tall-textarea"
-                  name="content"
-                  defaultValue={modal.value?.content}
-                  maxLength={100000}
-                  placeholder={
-                    "Tiêu đề phần\nNội dung giải thích…\n\nPhần tiếp theo\nVí dụ và bài tập…"
-                  }
-                />
-              </label>
-              <p className="form-help">
-                Ngăn các phần bằng một dòng trống. Dòng đầu của mỗi phần là tiêu
-                đề.
-              </p>
+              <LessonFields lesson={modal.value} draft={current.status === "DRAFT"} />
               <div className="modal-actions">
                 <button
                   type="button"
@@ -2729,7 +2733,7 @@ export default function App() {
                   Hủy
                 </button>
                 <button className="btn primary" disabled={busy}>
-                  Lưu bài học
+                  {busy ? "Đang lưu…" : "Lưu bài học"}
                 </button>
               </div>
             </form>

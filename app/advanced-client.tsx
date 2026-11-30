@@ -505,19 +505,22 @@ export function CourseQuizzes({
         </Dialog>
       )}
       {editor && (
-        <Dialog title="Biên soạn bài luyện tập" onClose={() => setEditor(null)}>
+        <Dialog title="Biên soạn bài luyện tập" onClose={() => setEditor(null)} wide>
           <Notice error={error} />
-          <label>
-            Tên bài luyện tập
-            <input
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              maxLength={150}
-              minLength={3}
-              required
-            />
-          </label>
           <QuizEditor
+            headingField={
+              <label>
+                Tên bài luyện tập
+                <input
+                  name="title"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  maxLength={150}
+                  minLength={3}
+                  required
+                />
+              </label>
+            }
             key={editor.id}
             initial={editor.questions}
             courseId={course.id}

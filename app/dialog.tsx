@@ -5,10 +5,12 @@ export function Dialog({
   title,
   children,
   onClose,
+  wide,
 }: {
   title: string;
   children: ReactNode;
   onClose: () => void;
+  wide?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null),
     close = useRef(onClose);
@@ -47,11 +49,11 @@ export function Dialog({
     <div
       className="modal-backdrop"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (!wide && e.target === e.currentTarget) onClose();
       }}
     >
       <div
-        className="modal"
+        className={wide ? "modal authoring-modal" : "modal"}
         role="dialog"
         aria-modal="true"
         aria-label={title}

@@ -83,12 +83,14 @@ export function QuizEditor({
   onSave,
   courseId,
   lessons,
+  headingField,
 }: {
   initial: any[];
   busy: boolean;
   onSave: (q: any[]) => void;
   courseId: string;
   lessons: any[];
+  headingField?: React.ReactNode;
 }) {
   const [questions, setQuestions] = useState<any[]>(
     initial.length
@@ -112,116 +114,123 @@ export function QuizEditor({
         onSave(questions);
       }}
     >
-      <AiQuizDrafts
-        courseId={courseId}
-        lessons={lessons}
-        onAccepted={(q) =>
-          setQuestions((previous) =>
-            previous.some((row) => row.id === q.id)
-              ? previous
-              : [...previous.filter((row) => row.prompt.trim()), q],
-          )
-        }
-      />
-      <BankPicker
-        courseId={courseId}
-        selected={questions}
-        onPick={(q) =>
-          setQuestions(
-            questions.some((x) => x.id === q.id)
-              ? questions.map((x) => (x.id === q.id ? q : x))
-              : questions.length === 1 && !questions[0].prompt.trim()
-                ? [q]
-                : [...questions, q],
-          )
-        }
-      />
-      <p className="form-help">
-        Mỗi câu có một đáp án đúng. Chọn nút tròn cạnh đáp án đúng.
-      </p>
-      {questions.map((q, i) => (
-        <div className="quiz-edit-question" key={q.id}>
-          <div className="section-heading">
-            <h3>Câu {i + 1}</h3>
-            <button
-              type="button"
-              className="icon-btn"
-              disabled={questions.length === 1}
-              aria-label={"Xóa câu " + (i + 1)}
-              onClick={() => setQuestions(questions.filter((_, n) => n !== i))}
-            >
-              <Trash2 size={16} />
-            </button>
-          </div>
-          <label>
-            Nội dung câu hỏi
-            <input
-              required
-              maxLength={1000}
-              value={q.prompt}
-              onChange={(e) => update(i, "prompt", e.target.value)}
-            />
-          </label>
-          {q.options.map((o: string, n: number) => (
-            <div className="option-edit" key={n}>
-              <input
-                type="radio"
-                name={"correct-" + i}
-                aria-label={"Đáp án đúng " + (n + 1) + " câu " + (i + 1)}
-                checked={q.correct === n}
-                onChange={() => update(i, "correct", n)}
-              />
-              <input
-                aria-label={"Lựa chọn " + (n + 1) + " câu " + (i + 1)}
-                required
-                maxLength={500}
-                placeholder={"Lựa chọn " + (n + 1)}
-                value={o}
-                onChange={(e) =>
-                  update(
-                    i,
-                    "options",
-                    q.options.map((v: string, k: number) =>
-                      k === n ? e.target.value : v,
-                    ),
-                  )
-                }
-              />
+      {headingField}
+      <div className="quiz-authoring">
+        <section className="quiz-authoring-questions" aria-label="Câu hỏi">
+          <p className="form-help">
+            Mỗi câu có một đáp án đúng. Chọn nút tròn cạnh đáp án đúng.
+          </p>
+          {questions.map((q, i) => (
+            <div className="quiz-edit-question" key={q.id}>
+              <div className="section-heading">
+                <h3>Câu {i + 1}</h3>
+                <button
+                  type="button"
+                  className="icon-btn"
+                  disabled={questions.length === 1}
+                  aria-label={"Xóa câu " + (i + 1)}
+                  onClick={() => setQuestions(questions.filter((_, n) => n !== i))}
+                >
+                  <Trash2 size={16} />
+                </button>
+              </div>
+              <label>
+                Nội dung câu hỏi
+                <input
+                  required
+                  maxLength={1000}
+                  value={q.prompt}
+                  onChange={(e) => update(i, "prompt", e.target.value)}
+                />
+              </label>
+              {q.options.map((o: string, n: number) => (
+                <div className="option-edit" key={n}>
+                  <input
+                    type="radio"
+                    name={"correct-" + i}
+                    aria-label={"Đáp án đúng " + (n + 1) + " câu " + (i + 1)}
+                    checked={q.correct === n}
+                    onChange={() => update(i, "correct", n)}
+                  />
+                  <input
+                    aria-label={"Lựa chọn " + (n + 1) + " câu " + (i + 1)}
+                    required
+                    maxLength={500}
+                    placeholder={"Lựa chọn " + (n + 1)}
+                    value={o}
+                    onChange={(e) =>
+                      update(
+                        i,
+                        "options",
+                        q.options.map((v: string, k: number) =>
+                          k === n ? e.target.value : v,
+                        ),
+                      )
+                    }
+                  />
+                </div>
+              ))}
+              {q.options.length < 6 && (
+                <button
+                  className="text-btn"
+                  type="button"
+                  onClick={() => update(i, "options", [...q.options, ""])}
+                >
+                  <Plus size={14} /> Thêm lựa chọn
+                </button>
+              )}
+              <label className="quiz-lesson-select">
+                Bài học cần ôn khi trả lời sai
+                <select
+                  value={q.lesson_id || ""}
+                  onChange={(e) => update(i, "lesson_id", e.target.value || null)}
+                >
+                  <option value="">Không liên kết</option>
+                  {lessons.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.title}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Giải thích đáp án
+                <textarea
+                  value={q.explanation}
+                  maxLength={2000}
+                  onChange={(e) => update(i, "explanation", e.target.value)}
+                />
+              </label>
             </div>
           ))}
-          {q.options.length < 6 && (
-            <button
-              className="text-btn"
-              type="button"
-              onClick={() => update(i, "options", [...q.options, ""])}
-            >
-              <Plus size={14} /> Thêm lựa chọn
-            </button>
-          )}
-          <label className="quiz-lesson-select">
-            Bài học cần ôn khi trả lời sai
-            <select
-              value={q.lesson_id || ""}
-              onChange={(e) => update(i, "lesson_id", e.target.value || null)}
-            >
-              <option value="">Không liên kết</option>
-              {lessons.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.title}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Giải thích đáp án
-            <textarea
-              value={q.explanation}
-              maxLength={2000}
-              onChange={(e) => update(i, "explanation", e.target.value)}
-            />
-          </label>
-        </div>
-      ))}
+        </section>
+        <aside className="quiz-authoring-tools" aria-label="Công cụ thêm câu hỏi">
+          <AiQuizDrafts
+            courseId={courseId}
+            lessons={lessons}
+            onAccepted={(q) =>
+              setQuestions((previous) =>
+                previous.some((row) => row.id === q.id)
+                  ? previous
+                  : [...previous.filter((row) => row.prompt.trim()), q],
+              )
+            }
+          />
+          <BankPicker
+            courseId={courseId}
+            selected={questions}
+            onPick={(q) =>
+              setQuestions(
+                questions.some((x) => x.id === q.id)
+                  ? questions.map((x) => (x.id === q.id ? q : x))
+                  : questions.length === 1 && !questions[0].prompt.trim()
+                    ? [q]
+                    : [...questions, q],
+              )
+            }
+          />
+        </aside>
+      </div>
       <div className="modal-actions">
         <button
           className="btn secondary"
@@ -243,7 +252,7 @@ export function QuizEditor({
           <Plus size={16} /> Thêm câu
         </button>
         <button className="btn primary" disabled={busy}>
-          Lưu quiz
+          {busy ? "Đang lưu…" : "Lưu quiz"}
         </button>
       </div>
     </form>
