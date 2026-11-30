@@ -43,6 +43,12 @@ resource "aws_wafv2_web_acl" "edge" {
             count {}
           }
         }
+        rule_action_override {
+          name = "CrossSiteScripting_BODY"
+          action_to_use {
+            count {}
+          }
+        }
       }
     }
     visibility_config {
@@ -52,8 +58,104 @@ resource "aws_wafv2_web_acl" "edge" {
     }
   }
   rule {
-    name     = "ip-rate"
+    name     = "block-body-xss"
     priority = 2
+    action {
+      block {}
+    }
+    statement {
+      and_statement {
+        statement {
+          label_match_statement {
+            scope = "LABEL"
+            key   = "awswaf:managed:aws:core-rule-set:CrossSiteScripting_Body"
+          }
+        }
+        statement {
+          not_statement {
+            statement {
+              # The authenticated tutor upload parses binary documents as text.
+              and_statement {
+                statement {
+                  byte_match_statement {
+                    field_to_match {
+                      uri_path {}
+                    }
+                    positional_constraint = "EXACTLY"
+                    search_string         = "/api/tutor-document"
+                    text_transformation {
+                      priority = 0
+                      type     = "NONE"
+                    }
+                  }
+                }
+                statement {
+                  byte_match_statement {
+                    field_to_match {
+                      method {}
+                    }
+                    positional_constraint = "EXACTLY"
+                    search_string         = "POST"
+                    text_transformation {
+                      priority = 0
+                      type     = "NONE"
+                    }
+                  }
+                }
+                statement {
+                  byte_match_statement {
+                    field_to_match {
+                      single_header { name = "content-type" }
+                    }
+                    positional_constraint = "STARTS_WITH"
+                    search_string         = "multipart/form-data;"
+                    text_transformation {
+                      priority = 0
+                      type     = "LOWERCASE"
+                    }
+                  }
+                }
+                statement {
+                  byte_match_statement {
+                    field_to_match {
+                      single_header { name = "x-mo-hoc" }
+                    }
+                    positional_constraint = "EXACTLY"
+                    search_string         = "1"
+                    text_transformation {
+                      priority = 0
+                      type     = "NONE"
+                    }
+                  }
+                }
+                statement {
+                  byte_match_statement {
+                    field_to_match {
+                      single_header { name = "cookie" }
+                    }
+                    positional_constraint = "CONTAINS"
+                    search_string         = "__Host-mohoc-session="
+                    text_transformation {
+                      priority = 0
+                      type     = "NONE"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    visibility_config {
+      cloudwatch_metrics_enabled = true
+      metric_name                = "BlockBodyXss"
+      sampled_requests_enabled   = false
+    }
+  }
+  rule {
+    name     = "ip-rate"
+    priority = 3
     action {
       block {}
     }
