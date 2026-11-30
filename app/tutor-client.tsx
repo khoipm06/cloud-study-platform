@@ -17,7 +17,7 @@ export function TutorChat({ course }: { course: any }) {
     [documentsEnabled, setDocumentsEnabled] = useState(false),
     [data, setData] = useState<any>(null),
     [question, setQuestion] = useState(""),
-    [busy, setBusy] = useState(false),
+    [working, setWorking] = useState(""),
     [error, setError] = useState(""),
     [deleting, setDeleting] = useState(false),
     [removingDocument, setRemovingDocument] = useState<{
@@ -27,7 +27,7 @@ export function TutorChat({ course }: { course: any }) {
   const lock = useRef(false),
     sequence = useRef(0),
     pending = useRef<{ question: string; id: string } | null>(null),
-    end = useRef<HTMLDivElement>(null),
+    log = useRef<HTMLDivElement>(null),
     composer = useRef<HTMLTextAreaElement>(null);
   const load = async () => {
     const r = await api(
@@ -59,13 +59,15 @@ export function TutorChat({ course }: { course: any }) {
       sequence.current++;
     };
   }, [course.id]);
+  const busy = working !== "";
   useEffect(() => {
-    end.current?.scrollIntoView({ block: "nearest" });
-  }, [data?.messages?.length]);
-  const run = async (fn: () => Promise<void>) => {
+    if (data?.messages.length && log.current)
+      log.current.scrollTop = log.current.scrollHeight;
+  }, [data?.thread.id, data?.messages.length]);
+  const run = async (fn: () => Promise<void>, status = "Đang tải…") => {
     if (lock.current) return;
     lock.current = true;
-    setBusy(true);
+    setWorking(status);
     setError("");
     try {
       await fn();
@@ -73,16 +75,18 @@ export function TutorChat({ course }: { course: any }) {
       setError(e.message);
     } finally {
       lock.current = false;
-      setBusy(false);
+      setWorking("");
     }
   };
-  const select = async (id: string) => {
+  const select = async (id: string, keepDraft = false) => {
     const n = ++sequence.current;
     const r = await api("tutor-thread/" + encodeURIComponent(id));
     if (n === sequence.current) {
       setData(r);
-      setQuestion("");
-      pending.current = null;
+      if (!keepDraft) {
+        setQuestion("");
+        pending.current = null;
+      }
     }
   };
   const createThread = async () => {
@@ -118,9 +122,18 @@ export function TutorChat({ course }: { course: any }) {
       headers: { "X-Mo-Hoc": "1" },
       body: form,
     });
-    const result: { error?: string } = await response.json();
+    const result = (await response.json().catch(() => null)) as {
+      error?: string;
+    } | null;
+    if (response.ok && !result)
+      throw new Error(
+        "Chưa nhận được kết quả tải tệp. Hãy tải lại cuộc trò chuyện.",
+      );
     if (!response.ok)
-      throw new Error(result.error || "Không tải được tài liệu. Thử lại nhé.");
+      throw new Error(
+        result?.error ||
+          "Chưa tải được tệp. Kiểm tra định dạng và dung lượng rồi thử lại.",
+      );
     setData(result);
     await load();
     composer.current?.focus();
@@ -129,8 +142,8 @@ export function TutorChat({ course }: { course: any }) {
     <section className="panel section tutor-panel">
       <div className="panel-heading">
         <div>
-          <h2>
-            <MessageCircle size={19} /> Hỏi đáp
+          <h2 id="lesson-tutor-heading" tabIndex={-1}>
+            <MessageCircle size={19} aria-hidden="true" /> Hỏi đáp
           </h2>
           <p className="form-help">
             Hỏi về bài học hoặc tài liệu bạn thêm vào cuộc trò chuyện.
@@ -142,14 +155,14 @@ export function TutorChat({ course }: { course: any }) {
           <button
             className="btn secondary"
             disabled={busy}
-            onClick={() =>
-              run(async () => {
-                setData(await api("tutor-create", { course_id: course.id }));
-                pending.current = null;
-                setQuestion("");
-                await load();
-              })
-            }
+            type="button"
+            onClick={() => {
+              setData(null);
+              setError("");
+              pending.current = null;
+              setQuestion("");
+              composer.current?.focus();
+            }}
           >
             <Plus size={15} /> Cuộc trò chuyện mới
           </button>
@@ -157,6 +170,8 @@ export function TutorChat({ course }: { course: any }) {
             {threads.map((t) => (
               <button
                 key={t.id}
+                type="button"
+                aria-pressed={data?.thread.id === t.id}
                 disabled={busy}
                 className={
                   "tutor-thread " + (data?.thread.id === t.id ? "selected" : "")
@@ -177,18 +192,20 @@ export function TutorChat({ course }: { course: any }) {
           {error && (
             <div className="alert" role="alert">
               {error}{" "}
-              {data && (
-                <button
-                  className="text-btn"
-                  disabled={busy}
-                  onClick={() => run(() => select(data.thread.id))}
-                >
-                  <RefreshCw size={14} /> Tải lại hội thoại
-                </button>
-              )}
+              <button
+                className="text-btn"
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  run(() => (data ? select(data.thread.id, true) : load()))
+                }
+              >
+                <RefreshCw size={14} aria-hidden="true" /> Tải lại
+              </button>
             </div>
           )}
           <div
+            ref={log}
             className="tutor-log"
             role="log"
             aria-label="Nội dung hỏi học liệu"
@@ -245,8 +262,6 @@ export function TutorChat({ course }: { course: any }) {
                 </div>
               </article>
             ))}
-            {busy && <p role="status">Đang xử lý…</p>}
-            <div ref={end} />
           </div>
           {documentsEnabled && (
             <div className="tutor-documents">
@@ -261,12 +276,13 @@ export function TutorChat({ course }: { course: any }) {
                   onChange={(event) => {
                     const file = event.currentTarget.files?.[0];
                     event.currentTarget.value = "";
-                    if (file) run(() => upload(file));
+                    if (file) run(() => upload(file), "Đang tải tài liệu…");
                   }}
                 />
               </label>
               <span className="form-help" id={"tutor-file-help-" + course.id}>
-                PDF, Word, Excel, PowerPoint, ảnh, TXT hoặc Markdown · tối đa 2 MB mỗi tệp. AI nhận các đoạn liên quan đến câu hỏi.
+                PDF, Word, Excel, PowerPoint, ảnh, TXT hoặc Markdown · tối đa 2
+                MB mỗi tệp. AI nhận các đoạn liên quan đến câu hỏi.
               </span>
               {data?.documents?.map(
                 (document: { id: string; name: string }) => (
@@ -275,7 +291,7 @@ export function TutorChat({ course }: { course: any }) {
                     type="button"
                     className="btn secondary"
                     disabled={busy}
-                    title={"Xóa " + document.name}
+                    aria-label={"Xóa tài liệu " + document.name}
                     onClick={() => setRemovingDocument(document)}
                   >
                     <Trash2 size={14} /> {document.name}
@@ -288,7 +304,7 @@ export function TutorChat({ course }: { course: any }) {
             className="tutor-compose"
             onSubmit={(e) => {
               e.preventDefault();
-              run(send);
+              run(send, "Đang trả lời…");
             }}
           >
             <label className="sr-only" htmlFor={"tutor-question-" + course.id}>
@@ -330,6 +346,9 @@ export function TutorChat({ course }: { course: any }) {
             </button>
           </form>
           <div className="tutor-footer">
+            <span className="tutor-status" role="status">
+              {working}
+            </span>
             <span className="form-help" id={"tutor-keyboard-" + course.id}>
               Enter để gửi · Shift+Enter để xuống dòng
             </span>

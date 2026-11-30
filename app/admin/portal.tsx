@@ -81,7 +81,7 @@ export function AdminPortal({ initial }: { initial?: AdminData }) {
           Đăng xuất
         </button>
       </header>
-      {error && (
+      {error && !course && (
         <p className="alert" role="alert">
           {error}
         </p>
@@ -130,7 +130,10 @@ export function AdminPortal({ initial }: { initial?: AdminData }) {
                 <button
                   className="btn secondary"
                   type="button"
-                  onClick={() => setCourse(entry)}
+                  onClick={() => {
+                    setError("");
+                    setCourse(entry);
+                  }}
                 >
                   {entry.hidden ? "Hiện khóa học" : "Ẩn khóa học"}
                 </button>
@@ -178,11 +181,20 @@ export function AdminPortal({ initial }: { initial?: AdminData }) {
         <Dialog
           title={course.hidden ? "Hiện khóa học" : "Ẩn khóa học"}
           onClose={() => {
-            if (!busy) setCourse(undefined);
+            if (!busy) {
+              setError("");
+              setCourse(undefined);
+            }
           }}
         >
+          {error && (
+            <p className="alert" role="alert">
+              {error}
+            </p>
+          )}
           <form
             className="form-stack"
+            aria-busy={busy}
             onSubmit={async (event) => {
               event.preventDefault();
               const reason = new FormData(event.currentTarget).get("reason");
@@ -214,7 +226,7 @@ export function AdminPortal({ initial }: { initial?: AdminData }) {
               <textarea name="reason" required minLength={5} maxLength={500} />
             </label>
             <button className="btn primary" type="submit" disabled={busy}>
-              Xác nhận
+              {busy ? "Đang lưu…" : "Xác nhận"}
             </button>
           </form>
         </Dialog>

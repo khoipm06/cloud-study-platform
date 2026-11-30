@@ -189,6 +189,7 @@ export function AuthPage({
         <form
           key={mode}
           className="auth-form"
+          aria-busy={busy}
           onSubmit={(e) => {
             e.preventDefault();
             const form = e.currentTarget;
@@ -242,6 +243,7 @@ export function AuthPage({
               type="email"
               autoComplete={mode === "email" ? "email" : "username"}
               spellCheck={false}
+              autoCapitalize="none"
               enterKeyHint={mode === "email" ? "send" : "next"}
               defaultValue={email}
               onChange={(e) => setEmail(e.target.value)}

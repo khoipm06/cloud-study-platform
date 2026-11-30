@@ -201,8 +201,9 @@ const date = (d: string) =>
 const nav = (v: string) => {
   window.location.hash = v;
 };
-async function api(path: string, body?: any) {
+async function api(path: string, body?: any, signal?: AbortSignal) {
   const r = await fetch("/api/" + path, {
+    signal,
     method: body === undefined ? "GET" : "POST",
     headers:
       body === undefined
@@ -338,7 +339,7 @@ function Progress({ value }: { value: number }) {
 }
 function CourseCard({ c, mine = false }: { c: any; mine?: boolean }) {
   return (
-    <button className="course-card" onClick={() => nav(`course/${c.id}`)}>
+    <a className="course-card" href={`#course/${c.id}`}>
       <Art color={c.color} />
       <div className="course-info">
         <div className="card-meta">
@@ -372,7 +373,7 @@ function CourseCard({ c, mine = false }: { c: any; mine?: boolean }) {
           </div>
         )}
       </div>
-    </button>
+    </a>
   );
 }
 function Modal({
@@ -485,8 +486,11 @@ export default function App() {
     [note, setNote] = useState(""),
     [catalogPage, setCatalogPage] = useState(1),
     [catalog, setCatalog] = useState<any>(null),
-    [catalogBusy, setCatalogBusy] = useState(false);
+    [catalogBusy, setCatalogBusy] = useState(true),
+    [catalogError, setCatalogError] = useState(""),
+    [catalogRevision, setCatalogRevision] = useState(0);
   const mobileNavigation = useRef<HTMLDialogElement>(null);
+  const main = useRef<HTMLElement>(null);
   const [page, id, lessonId] = route.split("/");
   const u = state.user;
   const enrolled = state.courses.filter((c) => c.enrolled);
@@ -526,8 +530,12 @@ export default function App() {
       setModal(null);
       window.scrollTo({ top: 0 });
     };
+    const changeRoute = () => {
+      fn();
+      main.current?.focus({ preventScroll: true });
+    };
     fn();
-    window.addEventListener("hashchange", fn);
+    window.addEventListener("hashchange", changeRoute);
     refresh()
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
@@ -537,7 +545,7 @@ export default function App() {
     };
     narrow.addEventListener("change", handleResize);
     return () => {
-      window.removeEventListener("hashchange", fn);
+      window.removeEventListener("hashchange", changeRoute);
       narrow.removeEventListener("change", handleResize);
     };
   }, []);
@@ -570,15 +578,15 @@ export default function App() {
       alive = false;
     };
   }, [page, id, u?.id, loading, redirecting]);
+  const lesson =
+    page === "learn" && current?.id === id
+      ? (current.lessons.find((item: any) => item.id === lessonId) ??
+        current.lessons[0])
+      : undefined;
+  const visitedLesson = current?.enrolled ? lesson?.id : undefined;
   useEffect(() => {
-    if (current && page === "learn")
-      setNote(
-        (
-          current.lessons.find((l: any) => l.id === lessonId) ||
-          current.lessons[0]
-        )?.note || "",
-      );
-  }, [current, lessonId, page]);
+    setNote(lesson?.note || "");
+  }, [lesson?.id, lesson?.note]);
   const mutate = async (fn: () => Promise<void>) => {
     if (busy) return;
     setBusy(true);
@@ -597,45 +605,61 @@ export default function App() {
     return c;
   };
   useEffect(() => {
-    setCatalogPage(1);
-  }, [search, filter, level]);
-  useEffect(() => {
     if (page !== "explore") return;
-    let live = true;
+    const request = new AbortController();
     setCatalogBusy(true);
+    setCatalogError("");
     const params = new URLSearchParams({
       page: String(catalogPage),
       limit: "12",
-      q: search,
+      q: search.trim(),
       category: filter === "Tất cả" ? "" : filter,
       level: level === "Tất cả cấp độ" ? "" : level,
     });
-    api("catalog?" + params)
-      .then((c) => {
-        if (live) setCatalog(c);
-      })
-      .catch((e) => {
-        if (live) setError(e.message);
-      })
-      .finally(() => {
-        if (live) setCatalogBusy(false);
-      });
+    const timer = setTimeout(() => {
+      api("catalog?" + params, undefined, request.signal)
+        .then((result) => {
+          if (!request.signal.aborted) setCatalog(result);
+        })
+        .catch((error) => {
+          if (!request.signal.aborted) setCatalogError(error.message);
+        })
+        .finally(() => {
+          if (!request.signal.aborted) setCatalogBusy(false);
+        });
+    }, 180);
     return () => {
-      live = false;
+      request.abort();
+      clearTimeout(timer);
     };
-  }, [page, catalogPage, search, filter, level]);
+  }, [page, catalogPage, search, filter, level, catalogRevision]);
   useEffect(() => {
-    if (page === "learn" && current?.enrolled && lessonId)
-      api("lesson-visit", { lesson_id: lessonId }).catch((e) =>
-        setError(e.message),
-      );
-  }, [page, lessonId, current?.id, current?.enrolled]);
+    if (!visitedLesson) return;
+    const request = new AbortController();
+    api("lesson-visit", { lesson_id: visitedLesson }, request.signal).catch(
+      (error) => {
+        if (!request.signal.aborted) setError(error.message);
+      },
+    );
+    return () => request.abort();
+  }, [visitedLesson]);
+  const updateSearch = (value: string) => {
+    setSearch(value);
+    setCatalogPage(1);
+  };
   const categoryNames = state.categories?.length
     ? state.categories.map((c: any) => c.name)
     : cats.slice(1);
   const activeCategoryNames = state.categories?.length
     ? state.categories.filter((c: any) => c.active).map((c: any) => c.name)
     : cats.slice(1);
+  const startQuiz = () =>
+    mutate(async () => {
+      const quiz = await api("quiz-start", { course_id: id });
+      setAttempt(quiz);
+      setAnswers(quiz.answers);
+      setModal({ type: "quiz" });
+    });
   const saveSubmission = () =>
     mutate(async () => {
       const a = await api("quiz-submit", {
@@ -773,6 +797,13 @@ export default function App() {
   }
   return (
     <div className={u ? "app-shell" : "app-shell guest-shell"}>
+      <button
+    className="skip-content"
+    type="button"
+    onClick={() => main.current?.focus()}
+  >
+    Đến nội dung chính
+  </button>
       {u && (
         <>
           <aside className="sidebar desktop-sidebar">{sidebarContent}</aside>
@@ -841,7 +872,7 @@ export default function App() {
               placeholder="Tìm khóa học"
               enterKeyHint="search"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => updateSearch(e.target.value)}
             />
             <button
               className="icon-btn top-search-submit"
@@ -868,7 +899,7 @@ export default function App() {
             )
           )}
         </header>
-        <main>
+        <main ref={main} tabIndex={-1}>
           {error && (
             <div className="alert" role="alert">
               <span>{error}</span>
@@ -1072,20 +1103,9 @@ export default function App() {
                       <div className="eyebrow">TÒ MÒ LÀ ĐIỂM KHỞI ĐẦU</div>
                       <h1>Bạn muốn khám phá điều gì?</h1>
                       <p>
-                        Những khóa học ngắn, thiết thực. Bắt đầu theo nhịp của
-                        bạn.
+                        Những khóa học ngắn, thiết thực. Bắt đầu theo nhịp của bạn.
                       </p>
                     </div>
-                    <span className="pill neutral">
-                      {catalog?.total ??
-                        state.courses.filter(
-                          (c) =>
-                            c.status === "PUBLISHED" &&
-                            !c.hidden &&
-                            !c.sale_pending_review,
-                        ).length}{" "}
-                      khóa học
-                    </span>
                   </div>
                   <div className="catalog-tools">
                     <div className="filter-tabs">
@@ -1093,7 +1113,12 @@ export default function App() {
                         <button
                           key={c}
                           className={filter === c ? "active" : ""}
-                          onClick={() => setFilter(c)}
+                          type="button"
+                          aria-pressed={filter === c}
+                          onClick={() => {
+                            setFilter(c);
+                            setCatalogPage(1);
+                          }}
                         >
                           {c}
                         </button>
@@ -1103,7 +1128,10 @@ export default function App() {
                       <SlidersHorizontal size={16} />
                       <select
                         value={level}
-                        onChange={(e) => setLevel(e.target.value)}
+                        onChange={(e) => {
+                          setLevel(e.target.value);
+                          setCatalogPage(1);
+                        }}
                         aria-label="Cấp độ"
                       >
                         <option>Tất cả cấp độ</option>
@@ -1118,41 +1146,65 @@ export default function App() {
                     <input
                       placeholder="Tìm theo tên hoặc nội dung khóa học…"
                       value={search}
-                      onChange={(e) => setSearch(e.target.value)}
+                      onChange={(e) => updateSearch(e.target.value)}
                       aria-label="Tìm trong thư viện"
                     />
                     {search && (
                       <button
                         className="icon-btn"
-                        onClick={() => setSearch("")}
+                        onClick={() => updateSearch("")}
                         aria-label="Xóa tìm kiếm"
                       >
                         <X size={18} />
                       </button>
                     )}
                   </div>
-                  <p className="result-count">
-                    {catalog?.total ?? 0} khóa học dành cho bạn
-                    {catalogBusy ? " · Đang tìm…" : ""}
+                  <p className="result-count" role="status">
+                    {catalogBusy
+                      ? "Đang tìm khóa học…"
+                      : !catalogError && catalog
+                        ? `${catalog.total} khóa học`
+                        : null}
                   </p>
-                  {filtered.length ? (
-                    <div
-                      className={`course-grid catalog-grid ${catalogBusy ? "catalog-loading" : ""}`}
-                    >
-                      {filtered.map((c: any) => (
-                        <CourseCard key={c.id} c={c} />
-                      ))}
-                    </div>
-                  ) : (
+                  {catalogError ? (
                     <Blank
-                      icon={<Search />}
-                      title="Chưa tìm thấy khóa học"
-                      body="Thử một từ khóa khác hoặc chọn Tất cả danh mục."
+                      title="Chưa tải được khóa học"
+                      body={catalogError}
                       action={
                         <button
                           className="btn secondary"
+                          type="button"
+                          onClick={() => setCatalogRevision((value) => value + 1)}
+                        >
+                          Thử lại
+                        </button>
+                      }
+                    />
+                  ) : catalogBusy ? null : filtered.length ? (
+                    <>
+                      <div className="course-grid catalog-grid">
+                        {filtered.map((c: any) => (
+                          <CourseCard key={c.id} c={c} />
+                        ))}
+                      </div>
+                      <Pagination
+                        page={catalogPage}
+                        total={catalog.total}
+                        limit={12}
+                        onChange={setCatalogPage}
+                      />
+                    </>
+                  ) : (
+                    <Blank
+                      icon={<Search />}
+                      title="Không tìm thấy khóa học"
+                      body="Thử một từ khóa khác hoặc xóa bộ lọc."
+                      action={
+                        <button
+                          className="btn secondary"
+                          type="button"
                           onClick={() => {
-                            setSearch("");
+                            updateSearch("");
                             setFilter("Tất cả");
                             setLevel("Tất cả cấp độ");
                           }}
@@ -1162,12 +1214,6 @@ export default function App() {
                       }
                     />
                   )}
-                  <Pagination
-                    page={catalogPage}
-                    total={catalog?.total || 0}
-                    limit={12}
-                    onChange={setCatalogPage}
-                  />
                 </>
               )}
               {page === "my" && (
@@ -1350,8 +1396,8 @@ export default function App() {
               )}
               {["course", "learn", "edit"].includes(page) &&
                 (courseLoading ? (
-                  <div className="loading">
-                    <LoaderCircle className="spin" /> Đang mở khóa học…
+                  <div className="loading" role="status">
+                    <LoaderCircle className="spin" aria-hidden="true" /> Đang mở khóa học…
                   </div>
                 ) : current ? (
                   <>
@@ -1509,52 +1555,75 @@ export default function App() {
                               <h2>Nội dung khóa học</h2>
                               <span>{current.lessons.length} bài học</span>
                             </div>
-                            {current.lessons.map((l: any, i: number) => (
-                              <button
-                                className="lesson-row"
-                                key={l.id}
-                                onClick={() =>
-                                  current.enrolled || current.can_manage
-                                    ? nav(`learn/${current.id}/${l.id}`)
-                                    : setToast(
-                                        "Tham gia khóa học để mở bài này.",
-                                      )
-                                }
-                              >
-                                <span
-                                  className={`lesson-number ${l.completed ? "done" : ""}`}
+                            {!current.enrolled && !current.can_manage && (
+                              <p className="locked-lessons">
+                                Tham gia khóa học để mở các bài bên dưới.
+                              </p>
+                            )}
+                            {current.lessons.map((l: any, i: number) => {
+                              const content = (
+                                <>
+                                  <span
+                                    className={`lesson-number ${l.completed ? "done" : ""}`}
+                                    aria-hidden="true"
+                                  >
+                                    {l.completed ? (
+                                      <Check size={18} />
+                                    ) : (
+                                      String(i + 1).padStart(2, "0")
+                                    )}
+                                  </span>
+                                  <div>
+                                    <b>{l.title}</b>
+                                    <small>
+                                      {l.type === "VIDEO_LINK"
+                                        ? "Video"
+                                        : "Bài đọc"}{" "}
+                                      · {l.minutes} phút ·{" "}
+                                      {l.required ? "Bắt buộc" : "Tự chọn"}
+                                    </small>
+                                  </div>
+                                </>
+                              );
+                              return current.enrolled || current.can_manage ? (
+                                <a
+                                  className="lesson-row"
+                                  key={l.id}
+                                  href={`#learn/${current.id}/${l.id}`}
                                 >
-                                  {l.completed ? (
-                                    <Check size={18} />
-                                  ) : (
-                                    String(i + 1).padStart(2, "0")
-                                  )}
+                                  {content}
+                                  <ChevronRight size={18} aria-hidden="true" />
+                                </a>
+                              ) : (
+                                <div className="lesson-row" key={l.id}>
+                                  {content}
+                                </div>
+                              );
+                            })}
+                            {current.quiz_count > 0 && (
+                              <div className="quiz-row">
+                                <span className="lesson-number">
+                                  <Target size={20} aria-hidden="true" />
                                 </span>
                                 <div>
-                                  <b>{l.title}</b>
+                                  <b>Bài kiểm tra cuối khóa</b>
                                   <small>
-                                    {l.type === "VIDEO_LINK"
-                                      ? "Video"
-                                      : "Bài đọc"}{" "}
-                                    · {l.minutes} phút ·{" "}
-                                    {l.required ? "Bắt buộc" : "Tự chọn"}
+                                    {current.quiz_count} câu hỏi · Xem lời giải sau
+                                    khi nộp
                                   </small>
                                 </div>
-                                <ChevronRight size={18} />
-                              </button>
-                            ))}
-                            <div className="quiz-row">
-                              <span className="lesson-number">
-                                <Target size={20} />
-                              </span>
-                              <div>
-                                <b>Ôn lại điều bạn đã học</b>
-                                <small>
-                                  {current.quiz_count} câu hỏi · Có lời giải sau
-                                  khi nộp
-                                </small>
+                                {current.enrolled && (
+                                  <button
+                                    className="btn secondary"
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={startQuiz}
+                                  >
+                                    Làm bài kiểm tra
+                                  </button>
+                                )}
                               </div>
-                            </div>
+                            )}
                           </section>
                           <aside className="course-detail-aside">
                             {current.enrolled && (
@@ -1589,9 +1658,7 @@ export default function App() {
                     )}
                     {page === "learn" &&
                       (() => {
-                        const l =
-                          current.lessons.find((x: any) => x.id === lessonId) ||
-                          current.lessons[0];
+                        const l = lesson;
                         if (!l)
                           return (
                             <Blank
@@ -1614,6 +1681,11 @@ export default function App() {
                               }
                             />
                           );
+                        const position = current.lessons.findIndex(
+                          (item: any) => item.id === l.id,
+                        );
+                        const previous = current.lessons[position - 1];
+                        const next = current.lessons[position + 1];
                         return (
                           <>
                             <button
@@ -1623,6 +1695,35 @@ export default function App() {
                               <ArrowLeft size={16} />
                               {current.title}
                             </button>
+                            <div className="lesson-tools">
+                              <label className="lesson-picker">
+                                Chuyển bài học
+                                <select
+                                  value={l.id}
+                                  onChange={(event) =>
+                                    nav(`learn/${id}/${event.target.value}`)
+                                  }
+                                >
+                                  {current.lessons.map((item: any) => (
+                                    <option key={item.id} value={item.id}>
+                                      {item.position}. {item.title}
+                                    </option>
+                                  ))}
+                                </select>
+                              </label>
+                              <button
+                                className="btn secondary"
+                                type="button"
+                                onClick={() => {
+                                  document
+                                    .getElementById("lesson-tutor-heading")
+                                    ?.focus();
+                                }}
+                              >
+                                <MessageCircle size={17} aria-hidden="true" /> Hỏi
+                                về bài học
+                              </button>
+                            </div>
                             <div className="learning-layout">
                               <article className="lesson-paper">
                                 <div className="eyebrow">
@@ -1644,20 +1745,15 @@ export default function App() {
                                   .map((p: string, i: number) => {
                                     const lines = p.split("\n");
                                     return (
-                                      <section
-                                        className="reading-section"
-                                        key={i}
-                                      >
+                                      <section className="reading-section" key={i}>
                                         {lines.length > 1 ? (
                                           <>
                                             <h2>{lines[0]}</h2>
                                             {lines
                                               .slice(1)
-                                              .map(
-                                                (line: string, n: number) => (
-                                                  <p key={n}>{line}</p>
-                                                ),
-                                              )}
+                                              .map((line: string, n: number) => (
+                                                <p key={n}>{line}</p>
+                                              ))}
                                           </>
                                         ) : (
                                           <p>{p}</p>
@@ -1689,45 +1785,59 @@ export default function App() {
                                 )}
                                 <div className="lesson-complete">
                                   <div>
-                                    <CheckCircle2 size={23} />
-                                    <div>
-                                      <b>
-                                        {l.completed
-                                          ? "Bạn đã hoàn thành bài này"
-                                          : "Sẵn sàng cho bước tiếp theo?"}
-                                      </b>
-                                      <p>
-                                        Đánh dấu khi bạn đã đọc và hiểu nội
-                                        dung.
-                                      </p>
-                                    </div>
+                                    <CheckCircle2 size={23} aria-hidden="true" />
+                                    <b>
+                                      {l.completed
+                                        ? "Đã hoàn thành"
+                                        : "Tiến độ bài học"}
+                                    </b>
                                   </div>
-                                  <button
-                                    className="btn primary"
-                                    disabled={busy || !current.enrolled}
-                                    onClick={() =>
-                                      mutate(async () => {
-                                        await api("complete", {
-                                          lesson_id: l.id,
-                                        });
-                                        await refresh();
-                                        const c = await loadCurrent();
-                                        setToast("Đã lưu tiến độ học tập.");
-                                        const next = c.lessons.find(
-                                          (x: any) =>
-                                            x.position > l.position &&
-                                            !x.completed,
-                                        );
-                                        if (next) nav(`learn/${id}/${next.id}`);
-                                      })
-                                    }
-                                  >
-                                    {l.completed
-                                      ? "Đã hoàn thành"
-                                      : "Hoàn thành bài"}{" "}
-                                    <Check size={16} />
-                                  </button>
+                                  {current.enrolled && !l.completed && (
+                                    <button
+                                      className="btn primary"
+                                      type="button"
+                                      disabled={busy}
+                                      onClick={() =>
+                                        mutate(async () => {
+                                          await api("complete", {
+                                            lesson_id: l.id,
+                                          });
+                                          await refresh();
+                                          await loadCurrent();
+                                          setToast("Đã lưu tiến độ học tập.");
+                                        })
+                                      }
+                                    >
+                                      Đánh dấu đã học{" "}
+                                      <Check size={16} aria-hidden="true" />
+                                    </button>
+                                  )}
                                 </div>
+                                {(previous || next) && (
+                                  <nav
+                                    className="lesson-pagination"
+                                    aria-label="Chuyển bài học"
+                                  >
+                                    {previous && (
+                                      <a
+                                        className="btn secondary"
+                                        href={`#learn/${id}/${previous.id}`}
+                                      >
+                                        <ArrowLeft size={16} aria-hidden="true" />{" "}
+                                        Bài trước
+                                      </a>
+                                    )}
+                                    {next && (
+                                      <a
+                                        className="btn secondary"
+                                        href={`#learn/${id}/${next.id}`}
+                                      >
+                                        Bài tiếp theo{" "}
+                                        <ArrowRight size={16} aria-hidden="true" />
+                                      </a>
+                                    )}
+                                  </nav>
+                                )}
                                 <section className="notes-editor">
                                   <h3>
                                     <NotebookPen size={19} /> Ghi chú của bạn
@@ -1788,9 +1898,8 @@ export default function App() {
                                     }
                                     /
                                     {
-                                      current.lessons.filter(
-                                        (x: any) => x.required,
-                                      ).length
+                                      current.lessons.filter((x: any) => x.required)
+                                        .length
                                     }{" "}
                                     bài bắt buộc hoàn thành
                                   </small>
@@ -1799,6 +1908,9 @@ export default function App() {
                                   <button
                                     key={x.id}
                                     className={`toc-row ${x.id === l.id ? "active" : ""}`}
+                                    aria-current={
+                                      x.id === l.id ? "page" : undefined
+                                    }
                                     onClick={() => nav(`learn/${id}/${x.id}`)}
                                   >
                                     <span>
@@ -1813,40 +1925,24 @@ export default function App() {
                                     <b>{x.title}</b>
                                   </button>
                                 ))}
-                                <div className="quiz-invite">
-                                  <Target size={26} />
-                                  <h3>Thử sức một chút?</h3>
-                                  <p>
-                                    {current.quiz_count} câu hỏi để củng cố kiến
-                                    thức.
-                                  </p>
-                                  <button
-                                    className="btn primary"
-                                    disabled={
-                                      busy ||
-                                      !current.enrolled ||
-                                      !current.quiz_count
-                                    }
-                                    onClick={() =>
-                                      mutate(async () => {
-                                        const a = await api("quiz-start", {
-                                          course_id: id,
-                                        });
-                                        setAttempt(a);
-                                        setAnswers(a.answers);
-                                        setModal({ type: "quiz" });
-                                      })
-                                    }
-                                  >
-                                    Làm quiz <ArrowRight size={16} />
-                                  </button>
-                                </div>
+                                {current.enrolled && current.quiz_count > 0 && (
+                                  <div className="quiz-invite">
+                                    <h3>Bài kiểm tra cuối khóa</h3>
+                                    <p>{current.quiz_count} câu hỏi</p>
+                                    <button
+                                      className="btn primary"
+                                      type="button"
+                                      disabled={busy}
+                                      onClick={startQuiz}
+                                    >
+                                      Làm bài kiểm tra{" "}
+                                      <ArrowRight size={16} aria-hidden="true" />
+                                    </button>
+                                  </div>
+                                )}
                               </aside>
                             </div>
-                            <CourseQuizzes
-                              course={current}
-                              onChanged={refresh}
-                            />
+                            <CourseQuizzes course={current} onChanged={refresh} />
                             <MaterialSearch course={current} />
                             <LabWorkspace course={current} />
                           </>
@@ -2674,6 +2770,9 @@ export default function App() {
                   Chọn một đáp án cho mỗi câu. Bạn có thể luyện tập lại sau khi
                   xem lời giải.
                 </p>
+                <p className="sr-only" role="status">
+                  {busy ? "Đang lưu bài làm…" : `Đã trả lời ${Object.keys(answers).length} trên ${attempt.questions.length} câu.`}
+                </p>
                 {attempt.questions.map((q: any, i: number) => (
                   <fieldset className="question" key={q.id}>
                     <legend>
@@ -2732,8 +2831,9 @@ export default function App() {
                 ))}
                 <div className="modal-actions">
                   <span className="muted">
-                    Đã chọn {Object.keys(answers).length}/
-                    {attempt.questions.length}
+                    {busy
+                      ? "Đang lưu bài làm…"
+                      : `Đã trả lời ${Object.keys(answers).length}/${attempt.questions.length} câu`}
                   </span>
                   <button
                     className="btn primary"
