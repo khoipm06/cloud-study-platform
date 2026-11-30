@@ -39,7 +39,6 @@ import {
   Clock,
   Play,
   Target,
-  Flame,
   Plus,
   X,
   Menu,
@@ -70,7 +69,6 @@ import {
   Award,
   Wallet,
   ClipboardList,
-  ShieldCheck,
 } from "lucide-react";
 import {
   DraftTools,
@@ -396,11 +394,14 @@ function Modal({
       if (e.key === "Escape") onClose();
       if (e.key === "Tab") {
         const items = ref.current?.querySelectorAll<HTMLElement>(
-          "button:not(:disabled),input,textarea,select,a[href]",
+          "button:not(:disabled),input:not(:disabled),textarea:not(:disabled),select:not(:disabled),a[href]",
         );
-        if (!items?.length) return;
-        const first = items[0],
-          last = items[items.length - 1];
+        const visible = Array.from(items ?? []).filter(
+          (item) => item.getClientRects().length,
+        );
+        if (!visible.length) return;
+        const first = visible[0],
+          last = visible[visible.length - 1];
         if (e.shiftKey && document.activeElement === first) {
           e.preventDefault();
           last.focus();
@@ -464,6 +465,10 @@ function Blank({
 export default function App() {
   const [state, setState] = useState<State>(empty),
     [loading, setLoading] = useState(true),
+    [redirecting, setRedirecting] = useState(false),
+    [accountSection, setAccountSection] = useState<"profile" | "security">(
+      "profile",
+    ),
     [route, setRoute] = useState("home"),
     [search, setSearch] = useState(""),
     [filter, setFilter] = useState("Tất cả"),
@@ -491,7 +496,12 @@ export default function App() {
   const refresh = async () => {
     try {
       const s = await api("state");
-      setState(s);
+      if (s.user?.role === "ADMIN") {
+        setRedirecting(true);
+        window.location.replace("/admin");
+      } else {
+        setState(s);
+      }
       return s;
     } catch (e: any) {
       if (e.status === 401) {
@@ -537,7 +547,12 @@ export default function App() {
     return () => clearTimeout(t);
   }, [toast]);
   useEffect(() => {
-    if (!["course", "learn", "edit"].includes(page) || !id) return;
+    if (
+      loading ||
+      redirecting ||
+      !["course", "learn", "edit"].includes(page) ||
+      !id
+    ) return;
     let alive = true;
     setCurrent(null);
     setCourseLoading(true);
@@ -554,7 +569,7 @@ export default function App() {
     return () => {
       alive = false;
     };
-  }, [page, id, u?.id]);
+  }, [page, id, u?.id, loading, redirecting]);
   useEffect(() => {
     if (current && page === "learn")
       setNote(
@@ -636,20 +651,21 @@ export default function App() {
       Đăng nhập để bắt đầu <ArrowRight size={17} />
     </a>
   );
+  const publishedCourses = state.courses.filter(
+    (course) =>
+      course.status === "PUBLISHED" &&
+      !course.hidden &&
+      !course.sale_pending_review,
+  );
   const filtered =
-    page === "explore"
-      ? catalog?.courses || []
-      : state.courses.filter(
-          (c) =>
-            c.status === "PUBLISHED" && !c.hidden && !c.sale_pending_review,
-        );
+    page === "explore" ? catalog?.courses || [] : publishedCourses;
   const { days, weekCount } =
     page === "home" ? studyWeek(state.activity) : { days: [], weekCount: 0 };
   const firstName = u?.name?.includes("@")
     ? u.name.split("@")[0]
     : u?.name?.split(" ").slice(-1)[0] || "bạn";
   const heading: any = {
-    home: "Tổng quan",
+    home: "Trang học tập",
     explore: "Khám phá khóa học",
     my: "Khóa học của tôi",
     notes: "Ghi chú học tập",
@@ -670,18 +686,25 @@ export default function App() {
     auth: "Đăng nhập / đăng ký",
   };
   const menu = [
-    ["home", "Tổng quan", LayoutDashboard],
-    ["explore", "Khám phá", Compass],
-    ["my", "Khóa học của tôi", GraduationCap],
-    ["planner", "Kế hoạch học", CalendarDays],
-    ["community", "Cộng đồng", MessageCircle],
-    ["mentors", "Kết nối mentor", Users],
-    ["messages", "Tin nhắn riêng", MessageCircle],
-    ["certificates", "Chứng nhận", Award],
-    ["wallet", "Ví VND", Wallet],
-    ["activity", "Nhật ký hoạt động", ClipboardList],
-    ["notes", "Ghi chú học tập", NotebookPen],
-    ["results", "Kết quả luyện tập", BarChart3],
+    [
+      ["home", "Trang học tập", LayoutDashboard],
+      ["my", "Khóa học của tôi", GraduationCap],
+      ["explore", "Khám phá khóa học", Compass],
+    ],
+    [
+      ["planner", "Kế hoạch học", CalendarDays],
+      ["notes", "Ghi chú", NotebookPen],
+      ["results", "Kết quả luyện tập", BarChart3],
+      ["certificates", "Chứng nhận", Award],
+    ],
+    [
+      ["community", "Cộng đồng", MessageCircle],
+      ["mentors", "Mentor", Users],
+      ["messages", "Tin nhắn", MessageCircle],
+      ["wallet", "Ví VND", Wallet],
+      ["activity", "Nhật ký hoạt động", ClipboardList],
+      ["teach", "Khóa học do tôi tạo", PenLine],
+    ],
   ] as const;
   const openLesson = (c: any) =>
     nav(
@@ -690,6 +713,7 @@ export default function App() {
   const closeNavigation = () => mobileNavigation.current?.close();
   const openProfile = () => {
     closeNavigation();
+    setAccountSection("profile");
     setModal({ type: "profile" });
   };
   const sidebarContent = (
@@ -700,118 +724,111 @@ export default function App() {
         </span>
         <b>Cloud study platform</b>
       </a>
-      <nav aria-label="Điều hướng chính">
-        {menu.map(([key, label, Icon]) => (
-          <a
-            key={key}
-            href={`#${key}`}
-            onClick={closeNavigation}
-            aria-current={page === key ? "page" : undefined}
-            className={`nav-item ${page === key ? "selected" : ""}`}
-          >
-            <Icon size={19} />
-            <span>{label}</span>
-            {key === "my" && enrolled.length > 0 && (
-              <small>{enrolled.length}</small>
-            )}
-          </a>
+      <nav aria-label="Điều hướng học tập">
+        {menu.map((group) => (
+          <div className="learner-nav-group" key={group[0][0]}>
+            {group.map(([key, label, Icon]) => (
+              <a
+                key={key}
+                href={`#${key}`}
+                onClick={closeNavigation}
+                aria-current={page === key ? "page" : undefined}
+                className={`nav-item ${page === key || (key === "teach" && page === "edit") ? "selected" : ""}`}
+              >
+                <Icon size={19} aria-hidden="true" />
+                <span>{label}</span>
+                {key === "my" && enrolled.length > 0 && (
+                  <small>{enrolled.length}</small>
+                )}
+              </a>
+            ))}
+          </div>
         ))}
-        {u && (
-          <a
-            href="#teach"
-            onClick={closeNavigation}
-            aria-current={page === "teach" ? "page" : undefined}
-            className={`nav-item teach-nav ${page === "teach" || page === "edit" ? "selected" : ""}`}
-          >
-            <PenLine size={19} />
-            <span>Khóa học do tôi tạo</span>
-          </a>
-        )}
-        {u?.role === "ADMIN" && (
-          <a className="nav-item" href="/admin" onClick={closeNavigation}>
-            <ShieldCheck size={19} aria-hidden="true" />
-            <span>Quản trị hệ thống</span>
-          </a>
-        )}
       </nav>
-      <div className="sidebar-bottom">
-        {u ? (
-          <button className="profile" onClick={openProfile}>
-            <span className="avatar">
+      {u && (
+        <div className="sidebar-bottom">
+          <button className="profile" type="button" onClick={openProfile}>
+            <span className="avatar" aria-hidden="true">
               {firstName.slice(0, 1).toUpperCase()}
             </span>
             <span>
               <b>{u.name.includes("@") ? firstName : u.name}</b>
-              <small>Cài đặt tài khoản</small>
+              <small>Tài khoản</small>
             </span>
-            <Settings size={17} />
+            <Settings size={17} aria-hidden="true" />
           </button>
-        ) : (
-          <a
-            className="profile"
-            href="#auth"
-            aria-current={page === "auth" ? "page" : undefined}
-            onClick={closeNavigation}
-          >
-            <span className="avatar">
-              <GraduationCap size={20} />
-            </span>
-            <span>
-              <b>Đăng nhập</b>
-              <small>Lưu tiến độ học</small>
-            </span>
-            <ArrowRight size={17} />
-          </a>
-        )}
-      </div>
+        </div>
+      )}
     </>
   );
+  if (loading || redirecting) {
+    return (
+      <main className="entry-loading">
+        <p className="loading" role="status">
+          <LoaderCircle className="spin" aria-hidden="true" />
+          {redirecting ? "Đang mở khu quản trị…" : "Đang tải…"}
+        </p>
+      </main>
+    );
+  }
   return (
-    <div className="app-shell">
-      <aside className="sidebar desktop-sidebar">{sidebarContent}</aside>
-      <dialog
-        className="sidebar mobile-sidebar"
-        id="mobile-navigation"
-        aria-label="Điều hướng"
-        ref={mobileNavigation}
-        onClose={() => setMobile(false)}
-        onClick={(e) => {
-          if (e.target !== e.currentTarget) return;
-          const bounds = e.currentTarget.getBoundingClientRect();
-          if (e.clientX < bounds.left || e.clientX > bounds.right) {
-            closeNavigation();
-          }
-        }}
-      >
-        <button
-          className="icon-btn mobile-sidebar-close"
-          type="button"
-          onClick={closeNavigation}
-          aria-label="Đóng điều hướng"
-        >
-          <X size={20} />
-        </button>
-        {sidebarContent}
-      </dialog>
+    <div className={u ? "app-shell" : "app-shell guest-shell"}>
+      {u && (
+        <>
+          <aside className="sidebar desktop-sidebar">{sidebarContent}</aside>
+          <dialog
+            className="sidebar mobile-sidebar"
+            id="mobile-navigation"
+            aria-label="Điều hướng"
+            ref={mobileNavigation}
+            onClose={() => setMobile(false)}
+            onClick={(e) => {
+              if (e.target !== e.currentTarget) return;
+              const bounds = e.currentTarget.getBoundingClientRect();
+              if (e.clientX < bounds.left || e.clientX > bounds.right) {
+                closeNavigation();
+              }
+            }}
+          >
+            <button
+              className="icon-btn mobile-sidebar-close"
+              type="button"
+              onClick={closeNavigation}
+              aria-label="Đóng điều hướng"
+            >
+              <X size={20} />
+            </button>
+            {sidebarContent}
+          </dialog>
+        </>
+      )}
       <div className="main-shell">
         <header className="topbar">
-          <button
-            className="icon-btn mobile-menu"
-            type="button"
-            onClick={() => {
-              mobileNavigation.current?.showModal();
-              setMobile(true);
-            }}
-            aria-label="Mở điều hướng"
-            aria-controls="mobile-navigation"
-            aria-expanded={mobile}
-          >
-            <Menu />
-          </button>
-          <div className="breadcrumb">
-            Không gian học tập <ChevronRight size={14} />
-            <b>{heading[page] || "Tổng quan"}</b>
-          </div>
+          {u && (
+            <button
+              className="icon-btn mobile-menu"
+              type="button"
+              onClick={() => {
+                mobileNavigation.current?.showModal();
+                setMobile(true);
+              }}
+              aria-label="Mở điều hướng"
+              aria-controls="mobile-navigation"
+              aria-expanded={mobile}
+            >
+              <Menu />
+            </button>
+          )}
+          {u ? (
+            <div className="breadcrumb">
+              Học tập <ChevronRight size={14} aria-hidden="true" />
+              <b>{heading[page] || "Trang học tập"}</b>
+            </div>
+          ) : (
+            <a className="guest-brand" href="#home">
+              <BookOpen size={23} aria-hidden="true" /> Cloud Study Platform
+            </a>
+          )}
           <form
             className="top-search"
             onSubmit={(e) => {
@@ -819,7 +836,6 @@ export default function App() {
               nav("explore");
             }}
           >
-            <Search size={17} />
             <input
               aria-label="Tìm khóa học"
               placeholder="Tìm khóa học"
@@ -827,21 +843,29 @@ export default function App() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
-            <kbd>↵</kbd>
+            <button
+              className="icon-btn top-search-submit"
+              type="submit"
+              aria-label="Tìm kiếm"
+            >
+              <Search size={18} aria-hidden="true" />
+            </button>
           </form>
           <NotificationBell user={u} />
-          {(u || page !== "auth") && (
+          {u ? (
             <button
-              className="top-avatar"
-              aria-label={u ? "Cài đặt tài khoản" : "Đăng nhập"}
-              onClick={() => (u ? openProfile() : nav("auth"))}
+              className="btn secondary account-button"
+              type="button"
+              onClick={openProfile}
             >
-              {u ? (
-                firstName.slice(0, 1).toUpperCase()
-              ) : (
-                <GraduationCap size={20} />
-              )}
+              <Settings size={17} aria-hidden="true" /> Tài khoản
             </button>
+          ) : (
+            page !== "auth" && (
+              <a className="btn secondary" href="#auth">
+                Đăng nhập
+              </a>
+            )
           )}
         </header>
         <main>
@@ -853,313 +877,194 @@ export default function App() {
               </button>
             </div>
           )}
-          {loading ? (
-            <div className="loading">
-              <LoaderCircle className="spin" /> Đang chuẩn bị không gian học
-              tập…
-            </div>
-          ) : (
+          {page === "home" && !u && (
             <>
-              {page === "home" && (
-                <>
-                  <div className="page-title-row">
-                    <div>
-                      <div className="eyebrow">MỘT NGÀY MỚI, MỘT ĐIỀU MỚI</div>
-                      <h1>
-                        Chào {firstName} <span className="wave">✳</span>
-                      </h1>
-                      <p>
-                        Cùng dành một chút thời gian cho phiên bản tốt hơn của
-                        bạn.
-                      </p>
-                    </div>
-                    <span className="date-pill">
-                      {new Date().toLocaleDateString("vi-VN", {
-                        weekday: "long",
-                        day: "numeric",
-                        month: "numeric",
-                      })}
-                    </span>
+              <section className="entry-hero">
+                <h1>Học một kỹ năng mới</h1>
+                <p>
+                  Chọn khóa học, thực hành với bài kiểm tra và hỏi trợ lý AI về
+                  tài liệu khi cần.
+                </p>
+                <a className="btn primary" href="#explore">
+                  Khám phá khóa học <ArrowRight size={18} aria-hidden="true" />
+                </a>
+              </section>
+              {publishedCourses.length > 0 && (
+                <section className="section">
+                  <div className="section-heading">
+                    <h2>Khóa học</h2>
+                    <a className="text-btn" href="#explore">
+                      Xem tất cả <ArrowRight size={16} aria-hidden="true" />
+                    </a>
                   </div>
-                  <div className="dashboard-grid">
-                    <div className="dashboard-main">
-                      <section className="hero">
-                        <div className="hero-copy">
-                          <span className="pill">
-                            <span /> HỌC THEO CÁCH CỦA BẠN
-                          </span>
-                          <h2>
-                            Mỗi ngày một chút,
-                            <br />
-                            tiến xa hơn <em>một chút.</em>
-                          </h2>
-                          <p>
-                            Một kỹ năng mới. Một góc nhìn khác.
-                            <br />
-                            Hành trình của bạn bắt đầu từ đây.
-                          </p>
-                          <button
-                            className="btn primary"
-                            onClick={() => nav("explore")}
-                          >
-                            Khám phá khóa học <ArrowUpRight size={18} />
-                          </button>
-                        </div>
-                        <div className="hero-art" aria-hidden="true">
-                          <div className="orbit one" />
-                          <div className="orbit two" />
-                          <span className="hero-spark">✳</span>
-                          <span className="floating-star">✦</span>
-                          <div className="book book-a">
-                            <span>
-                              stay
-                              <br />
-                              curious.
-                            </span>
-                            <i />
-                          </div>
-                          <div className="book book-b">
-                            <span>
-                              learn
-                              <br />
-                              something
-                              <br />
-                              new.
-                            </span>
-                            <i />
-                          </div>
-                          <div className="tiny-badge">
-                            <Lightbulb size={23} />
-                          </div>
-                        </div>
-                      </section>
-                      <div className="stats-grid">
-                        <div className="stat">
-                          <span className="stat-icon mint">
-                            <BookOpen />
-                          </span>
-                          <div>
-                            <strong>
-                              {active.length.toString().padStart(2, "0")}
-                            </strong>
-                            <p>Khóa đang học</p>
-                          </div>
-                          <ArrowUpRight size={17} />
-                        </div>
-                        <div className="stat">
-                          <span className="stat-icon peach">
-                            <CheckCircle2 />
-                          </span>
-                          <div>
-                            <strong>
-                              {completed.toString().padStart(2, "0")}
-                            </strong>
-                            <p>Bài đã hoàn thành</p>
-                          </div>
-                        </div>
-                        <div className="stat">
-                          <span className="stat-icon lavender">
-                            <Clock />
-                          </span>
-                          <div>
-                            <strong>
-                              {totalMinutes}
-                              <small> phút</small>
-                            </strong>
-                            <p>Thời lượng bài đã học</p>
-                          </div>
-                        </div>
-                      </div>
-                      <section className="section">
-                        <div className="section-heading">
-                          <h2>
-                            {active.length
-                              ? "Tiếp tục hành trình"
-                              : "Bắt đầu hành trình"}
-                          </h2>
-                          <button
-                            className="text-btn"
-                            onClick={() =>
-                              nav(active.length ? "my" : "explore")
-                            }
-                          >
-                            Xem tất cả <ArrowRight size={16} />
-                          </button>
-                        </div>
-                        {active.length ? (
-                          <div className="continue-card">
-                            <div className={`continue-icon ${active[0].color}`}>
-                              <Icon color={active[0].color} size={35} />
-                            </div>
-                            <div className="continue-body">
-                              <span className="overline">
-                                BÀI HỌC TIẾP THEO ĐANG CHỜ BẠN
-                              </span>
-                              <h3>{active[0].title}</h3>
-                              <div className="continue-progress">
-                                <Progress value={pct(active[0])} />
-                                <span>
-                                  {active[0].completed}/
-                                  {active[0].required_count ??
-                                    active[0].lesson_count}{" "}
-                                  bài
-                                </span>
-                              </div>
-                            </div>
-                            <button
-                              className="round-play"
-                              aria-label="Tiếp tục học"
-                              onClick={() => nav(`course/${active[0].id}`)}
-                            >
-                              <Play size={19} fill="currentColor" />
-                            </button>
-                          </div>
-                        ) : (
-                          <div className="continue-card">
-                            <div className="continue-icon mint">
-                              <Compass size={34} />
-                            </div>
-                            <div className="continue-body">
-                              <span className="overline">
-                                BƯỚC ĐẦU TIÊN, THẬT ĐƠN GIẢN
-                              </span>
-                              <h3>Chọn điều khiến bạn tò mò</h3>
-                              <p>
-                                Chọn khóa học phù hợp và bắt đầu bài học đầu
-                                tiên.
-                              </p>
-                            </div>
-                            <button
-                              className="round-play"
-                              aria-label="Tìm khóa học đầu tiên"
-                              onClick={() => nav("explore")}
-                            >
-                              <ArrowRight size={20} />
-                            </button>
-                          </div>
-                        )}
-                      </section>
-                      <section className="section">
-                        <div className="section-heading">
-                          <h2>Một điều mới dành cho bạn</h2>
-                          <button
-                            className="text-btn"
-                            onClick={() => nav("explore")}
-                          >
-                            Khám phá thêm <ArrowRight size={16} />
-                          </button>
-                        </div>
-                        <div className="course-grid home-courses">
-                          {state.courses
-                            .filter(
-                              (c) =>
-                                c.status === "PUBLISHED" &&
-                                !c.hidden &&
-                                !c.sale_pending_review,
-                            )
-                            .slice(0, 3)
-                            .map((c) => (
-                              <CourseCard key={c.id} c={c} />
-                            ))}
-                        </div>
-                      </section>
-                    </div>
-                    <aside className="dashboard-aside">
-                      <section className="goal-card">
-                        <div className="section-heading">
-                          <h3>Mục tiêu tuần này</h3>
-                          <button
-                            className="icon-btn"
-                            aria-label="Sửa mục tiêu tuần"
-                            onClick={() =>
-                              u
-                                ? setModal({ type: "profile" })
-                                : setModal({ type: "signin" })
-                            }
-                          >
-                            <PenLine size={16} />
-                          </button>
-                        </div>
-                        <div
-                          className="goal-ring"
-                          style={
-                            {
-                              "--value":
-                                Math.min(
-                                  100,
-                                  (weekCount / (u?.goal || 5)) * 100,
-                                ) + "%",
-                            } as any
-                          }
-                        >
-                          <div>
-                            <Target size={23} />
-                            <strong>
-                              {weekCount}
-                              <small> / {u?.goal || 5}</small>
-                            </strong>
-                            <span>bài học hoàn thành</span>
-                          </div>
-                        </div>
-                        <p>
-                          {weekCount >= (u?.goal || 5)
-                            ? "Bạn đã đạt mục tiêu tuần này!"
-                            : "Từng bước nhỏ đều đáng ghi nhận."}
-                        </p>
-                        <div className="week-days">
-                          {days.map((d, i) => (
-                            <div key={i}>
-                              <span>{d.label}</span>
-                              <i
-                                className={
-                                  d.count ? "done" : i === 6 ? "today" : ""
-                                }
-                              >
-                                {d.count ? (
-                                  <Check size={13} />
-                                ) : i === 6 ? (
-                                  "•"
-                                ) : (
-                                  ""
-                                )}
-                              </i>
-                            </div>
-                          ))}
-                        </div>
-                        <div className="goal-foot">
-                          <Flame size={16} /> Duy trì nhịp học của riêng bạn
-                        </div>
-                      </section>
-                      <section className="activity-card">
-                        <div className="section-heading">
-                          <h3>Nhịp học 7 ngày</h3>
-                          <BarChart3 size={17} />
-                        </div>
-                        {u && days.some((day) => day.count > 0) ? (
-                          <Suspense fallback={chartLoading}>
-                            <StudyRhythmChart days={days} />
-                          </Suspense>
-                        ) : (
-                          <div className="study-chart-empty">
-                            {u
-                              ? "Chưa có bài học hoàn thành trong 7 ngày qua."
-                              : "Đăng nhập để xem nhịp học của bạn."}
-                          </div>
-                        )}
-                      </section>
-                      <section className="quote-card">
-                        <span>“</span>
-                        <blockquote>
-                          Học không phải để biết tất cả, mà để mở thêm những
-                          cánh cửa.
-                        </blockquote>
-                        <p>MỘT CHÚT CẢM HỨNG MỖI NGÀY</p>
-                        <span className="quote-flower">✳</span>
-                      </section>
-                    </aside>
+                  <div className="course-grid home-courses">
+                    {publishedCourses.slice(0, 3).map((c) => (
+                      <CourseCard key={c.id} c={c} />
+                    ))}
                   </div>
-                </>
+                </section>
               )}
+            </>
+          )}
+          {page === "home" && u && (
+            <>
+              <div className="page-title-row">
+                <h1>Trang học tập</h1>
+              </div>
+              <div className="dashboard-grid">
+                <div className="dashboard-main">
+                  <section className="entry-hero learner-entry">
+                    {active[0] ? (
+                      <>
+                        <h2>{active[0].title}</h2>
+                        <p>
+                          {active[0].completed}/
+                          {active[0].required_count ?? active[0].lesson_count}{" "}
+                          bài bắt buộc đã hoàn thành
+                        </p>
+                        <div className="entry-progress">
+                          <Progress value={pct(active[0])} />
+                        </div>
+                        <a
+                          className="btn primary"
+                          href={`#learn/${active[0].id}${active[0].last_lesson_id ? "/" + active[0].last_lesson_id : ""}`}
+                        >
+                          Tiếp tục học{" "}
+                          <ArrowRight size={18} aria-hidden="true" />
+                        </a>
+                      </>
+                    ) : (
+                      <>
+                        <h2>Tìm khóa học tiếp theo</h2>
+                        <p>Xem nội dung trước khi tham gia khóa học.</p>
+                        <a className="btn primary" href="#explore">
+                          Khám phá khóa học{" "}
+                          <ArrowRight size={18} aria-hidden="true" />
+                        </a>
+                      </>
+                    )}
+                  </section>
+                  <div className="stats-grid">
+                    <div className="stat">
+                      <span className="stat-icon mint">
+                        <BookOpen />
+                      </span>
+                      <div>
+                        <strong>
+                          {active.length.toString().padStart(2, "0")}
+                        </strong>
+                        <p>Khóa đang học</p>
+                      </div>
+                    </div>
+                    <div className="stat">
+                      <span className="stat-icon peach">
+                        <CheckCircle2 />
+                      </span>
+                      <div>
+                        <strong>{completed.toString().padStart(2, "0")}</strong>
+                        <p>Bài đã hoàn thành</p>
+                      </div>
+                    </div>
+                    <div className="stat">
+                      <span className="stat-icon lavender">
+                        <Clock />
+                      </span>
+                      <div>
+                        <strong>
+                          {totalMinutes}
+                          <small> phút</small>
+                        </strong>
+                        <p>Thời lượng bài đã học</p>
+                      </div>
+                    </div>
+                  </div>
+                  <section className="section">
+                    <div className="section-heading">
+                      <h2>Khóa học để khám phá</h2>
+                      <button
+                        className="text-btn"
+                        onClick={() => nav("explore")}
+                      >
+                        Khám phá thêm <ArrowRight size={16} />
+                      </button>
+                    </div>
+                    <div className="course-grid home-courses">
+                      {publishedCourses.slice(0, 3).map((c) => (
+                        <CourseCard key={c.id} c={c} />
+                      ))}
+                    </div>
+                  </section>
+                </div>
+                <aside className="dashboard-aside">
+                  <section className="goal-card">
+                    <div className="section-heading">
+                      <h3>Mục tiêu tuần này</h3>
+                      <button
+                        className="text-btn"
+                        type="button"
+                        onClick={openProfile}
+                      >
+                        <PenLine size={16} aria-hidden="true" /> Sửa mục tiêu
+                      </button>
+                    </div>
+                    <div
+                      className="goal-ring"
+                      style={
+                        {
+                          "--value":
+                            Math.min(100, (weekCount / (u?.goal || 5)) * 100) +
+                            "%",
+                        } as any
+                      }
+                    >
+                      <div>
+                        <Target size={23} />
+                        <strong>
+                          {weekCount}
+                          <small> / {u?.goal || 5}</small>
+                        </strong>
+                        <span>bài học hoàn thành</span>
+                      </div>
+                    </div>
+                    <p>
+                      {weekCount >= (u?.goal || 5)
+                        ? "Bạn đã đạt mục tiêu tuần này!"
+                        : `Còn ${u.goal - weekCount} bài để đạt mục tiêu.`}
+                    </p>
+                    <div className="week-days">
+                      {days.map((d, i) => (
+                        <div key={i}>
+                          <span>{d.label}</span>
+                          <i
+                            className={
+                              d.count ? "done" : i === 6 ? "today" : ""
+                            }
+                          >
+                            {d.count ? <Check size={13} /> : i === 6 ? "•" : ""}
+                          </i>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                  <section className="activity-card">
+                    <div className="section-heading">
+                      <h3>Nhịp học 7 ngày</h3>
+                      <BarChart3 size={17} />
+                    </div>
+                    {u && days.some((day) => day.count > 0) ? (
+                      <Suspense fallback={chartLoading}>
+                        <StudyRhythmChart days={days} />
+                      </Suspense>
+                    ) : (
+                      <div className="study-chart-empty">
+                        Chưa có bài học hoàn thành trong 7 ngày qua.
+                      </div>
+                    )}
+                  </section>
+                </aside>
+              </div>
+            </>
+          )}
               {page === "explore" && (
                 <>
                   <div className="page-title-row">
@@ -1455,25 +1360,13 @@ export default function App() {
                         <button
                           className="back-link"
                           onClick={() =>
-                            nav(
-                              u?.role === "ADMIN" &&
-                                (current.status === "PENDING_REVIEW" ||
-                                  current.sale_pending_review)
-                                ? "admin"
-                                : current.can_manage && !current.enrolled
-                                  ? "teach"
-                                  : "explore",
-                            )
+                            nav(current.can_manage && !current.enrolled ? "teach" : "explore")
                           }
                         >
                           <ArrowLeft size={16} />{" "}
-                          {u?.role === "ADMIN" &&
-                          (current.status === "PENDING_REVIEW" ||
-                            current.sale_pending_review)
-                            ? "Về hàng chờ duyệt"
-                            : current.can_manage && !current.enrolled
-                              ? "Về khóa học do tôi tạo"
-                              : "Quay lại thư viện"}
+                          {current.can_manage && !current.enrolled
+                            ? "Về khóa học do tôi tạo"
+                            : "Quay lại thư viện"}
                         </button>
                         <div className="course-detail-hero">
                           <div>
@@ -2004,30 +1897,18 @@ export default function App() {
                                 disabled={busy}
                                 onClick={() =>
                                   mutate(async () => {
-                                    const publish =
-                                      u?.role === "ADMIN" &&
-                                      current.owner_id === u.id;
                                     await api("course-status", {
                                       course_id: id,
-                                      status: publish
-                                        ? "PUBLISHED"
-                                        : "PENDING_REVIEW",
+                                      status: "PENDING_REVIEW",
                                       version: current.version,
                                     });
                                     await refresh();
-                                    setToast(
-                                      publish
-                                        ? "Khóa học đã được duyệt và xuất bản."
-                                        : "Đã gửi khóa học cho quản trị viên duyệt.",
-                                    );
+                                    setToast("Đã gửi khóa học cho quản trị viên duyệt.");
                                     nav("course/" + id);
                                   })
                                 }
                               >
-                                {u?.role === "ADMIN" &&
-                                current.owner_id === u.id
-                                  ? "Duyệt và xuất bản"
-                                  : "Gửi duyệt"}{" "}
+                                Gửi duyệt{" "}
                                 <ArrowUpRight size={16} />
                               </button>
                             )}
@@ -2274,9 +2155,7 @@ export default function App() {
                         </thead>
                         <tbody>
                           {state.courses
-                            .filter(
-                              (c) => c.owner_id === u.id || u.role === "ADMIN",
-                            )
+                            .filter((c) => c.owner_id === u.id)
                             .map((c) => (
                               <tr key={c.id}>
                                 <td>
@@ -2352,8 +2231,8 @@ export default function App() {
                 <AuthPage
                   key={id === "verify" || id === "reset" ? id : "auth"}
                   onDone={async () => {
-                    await refresh();
-                    nav("home");
+                    const session = await refresh();
+                    if (session.user?.role !== "ADMIN") nav("home");
                   }}
                 />
               )}
@@ -2401,8 +2280,6 @@ export default function App() {
                   }
                 />
               )}
-            </>
-          )}
           <footer className="footer">
             <span>
               <BookOpen size={14} /> Cloud study platform
@@ -2420,7 +2297,7 @@ export default function App() {
         <Modal
           title={
             modal.type === "profile"
-              ? "Hồ sơ & mục tiêu"
+              ? "Tài khoản"
               : modal.type === "course"
                 ? modal.value
                   ? "Thông tin khóa học"
@@ -2460,7 +2337,32 @@ export default function App() {
             </>
           )}
           {modal.type === "profile" && (
+            <div
+              className="account-sections"
+              role="group"
+              aria-label="Cài đặt tài khoản"
+            >
+              <button
+                className="btn secondary"
+                type="button"
+                aria-pressed={accountSection === "profile"}
+                onClick={() => setAccountSection("profile")}
+              >
+                Hồ sơ và mục tiêu
+              </button>
+              <button
+                className="btn secondary"
+                type="button"
+                aria-pressed={accountSection === "security"}
+                onClick={() => setAccountSection("security")}
+              >
+                Bảo mật
+              </button>
+            </div>
+          )}
+          {modal.type === "profile" && (
             <form
+              hidden={accountSection !== "profile"}
               onSubmit={(e) => {
                 e.preventDefault();
                 const f = new FormData(e.currentTarget);
@@ -2509,25 +2411,13 @@ export default function App() {
                 Chọn một nhịp học vừa sức, từ 1 đến 30 bài mỗi tuần.
               </p>
               <div className="modal-actions">
-                <button
-                  type="button"
-                  className="text-btn muted"
-                  onClick={() => mutate(async () => {
-                    await api("auth-logout", {});
-                    setModal(null);
-                    await refresh();
-                    nav("home");
-                  })}
-                >
-                  <LogOut size={16} /> Đăng xuất
-                </button>
                 <button className="btn primary" disabled={busy}>
                   Lưu thay đổi
                 </button>
               </div>
             </form>
           )}
-          {modal.type === "profile" && (
+          {modal.type === "profile" && accountSection === "security" && (
             <>
               <EmailVerificationStatus user={u} />
               <PasswordSettings
@@ -2539,6 +2429,24 @@ export default function App() {
                 }}
               />
             </>
+          )}
+          {modal.type === "profile" && (
+            <div className="account-signout">
+              <button
+                type="button"
+                className="btn secondary"
+                onClick={() =>
+                  mutate(async () => {
+                    await api("auth-logout", {});
+                    setModal(null);
+                    await refresh();
+                    nav("home");
+                  })
+                }
+              >
+                <LogOut size={16} /> Đăng xuất
+              </button>
+            </div>
           )}
           {modal.type === "course" && (
             <form

@@ -30,6 +30,10 @@ export function AdminPortal({ initial }: { initial?: AdminData }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(!initial);
+  const returnToSignIn = () => {
+    if (initial) window.location.replace("/#auth");
+    else setData(null);
+  };
   const refresh = useCallback(async () => {
     setData(await api("admin"));
   }, []);
@@ -55,16 +59,18 @@ export function AdminPortal({ initial }: { initial?: AdminData }) {
   const { courses, stats, user } = data;
   return (
     <main id="admin-content">
-      <header className="page-title-row">
-        <h1>Quản trị Cloud Study Platform</h1>
+      <header className="page-title-row admin-header">
+        <div>
+          <h1>Quản trị hệ thống</h1>
+          <p>Cloud Study Platform</p>
+        </div>
         <button
           className="btn secondary"
           type="button"
           onClick={async () => {
             try {
               await api("auth-logout", {});
-              if (initial) window.location.replace("/#auth");
-              else setData(null);
+              returnToSignIn();
             } catch (error) {
               setError(
                 error instanceof Error ? error.message : "Chưa thể đăng xuất.",
@@ -80,6 +86,20 @@ export function AdminPortal({ initial }: { initial?: AdminData }) {
           {error}
         </p>
       )}
+      <nav className="admin-navigation" aria-label="Điều hướng quản trị">
+        <a className="btn secondary" href="#admin-courses">
+          Khóa học
+        </a>
+        <a className="btn secondary" href="#admin-accounts">
+          Tài khoản và ví
+        </a>
+        <a className="btn secondary" href="#admin-community">
+          Cộng đồng
+        </a>
+        <a className="btn secondary" href="#admin-operations">
+          Vận hành
+        </a>
+      </nav>
       <dl className="admin-stats">
         {[
           [stats.users, "Tài khoản"],
@@ -92,35 +112,68 @@ export function AdminPortal({ initial }: { initial?: AdminData }) {
           </div>
         ))}
       </dl>
-      <TopupReview />
-      <LocalAccountReview />
-      <ReviewQueue />
-      <AccountManager onChanged={refresh} />
-      <section className="panel section">
-        <h2>Hiển thị khóa học</h2>
-        <ul>
-          {courses.map((entry) => (
-            <li key={entry.id}>
-              <strong>{entry.title}</strong>{" "}
-              <button
-                className="btn secondary"
-                type="button"
-                onClick={() => setCourse(entry)}
-              >
-                {entry.hidden ? "Hiện khóa học" : "Ẩn khóa học"}
-              </button>
-            </li>
-          ))}
-        </ul>
+      <section
+        className="admin-group"
+        id="admin-courses"
+        aria-labelledby="admin-courses-title"
+      >
+        <h2 id="admin-courses-title">Khóa học</h2>
+        <ReviewQueue reviewerId={user.id} />
+        <section className="panel section">
+          <div className="panel-heading">
+            <h3>Hiển thị khóa học</h3>
+          </div>
+          <ul className="market-log">
+            {courses.map((entry) => (
+              <li key={entry.id}>
+                <strong>{entry.title}</strong>
+                <button
+                  className="btn secondary"
+                  type="button"
+                  onClick={() => setCourse(entry)}
+                >
+                  {entry.hidden ? "Hiện khóa học" : "Ẩn khóa học"}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+        <CategoryManager onChanged={refresh} />
+        <FileReview />
+        <CertificateAdmin />
       </section>
-      <CategoryManager onChanged={refresh} />
-      <CommunityModeration />
-      <FileReview />
-      <CertificateAdmin />
-      <OperationsPanel onChanged={refresh} />
-      <Maintenance />
-      <AuditHistory />
-      {user && <PasswordSettings user={user} onChanged={refresh} />}
+      <section
+        className="admin-group"
+        id="admin-accounts"
+        aria-labelledby="admin-accounts-title"
+      >
+        <h2 id="admin-accounts-title">Tài khoản và ví</h2>
+        <LocalAccountReview />
+        <AccountManager onChanged={refresh} />
+        <TopupReview />
+      </section>
+      <section
+        className="admin-group"
+        id="admin-community"
+        aria-labelledby="admin-community-title"
+      >
+        <h2 id="admin-community-title">Cộng đồng</h2>
+        <CommunityModeration />
+      </section>
+      <section
+        className="admin-group"
+        id="admin-operations"
+        aria-labelledby="admin-operations-title"
+      >
+        <h2 id="admin-operations-title">Vận hành</h2>
+        <OperationsPanel onChanged={refresh} />
+        <Maintenance />
+        <AuditHistory />
+        <PasswordSettings
+          user={user}
+          onChanged={async () => returnToSignIn()}
+        />
+      </section>
       {course && (
         <Dialog
           title={course.hidden ? "Hiện khóa học" : "Ẩn khóa học"}

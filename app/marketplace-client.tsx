@@ -3,7 +3,9 @@
 import { WalletTopups } from "./account-options";
 import { useEffect, useRef, useState } from "react";
 import {
+  ArrowLeft,
   ArrowUpRight,
+  Download,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -13,7 +15,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { Dialog } from "./dialog";
-import { featureApi as api } from "./features-client";
+import { featureApi as api, VideoLesson } from "./features-client";
 
 type User = { id: string; role: "ADMIN" | "LEARNER" };
 type Course = {
@@ -580,17 +582,164 @@ export function WalletGrantDialog({
   );
 }
 
-export function ReviewQueue() {
+type CoursePreview = Course & {
+  description: string;
+  lessons: {
+    id: string;
+    title: string;
+    content: string;
+    video_url?: string;
+    materials: { id: string; name: string }[];
+  }[];
+};
+
+function ReviewQuiz({ id }: { id: string }) {
+  const { data, error } = useMarketData<{ questions: ReviewQuestion[] }>(
+    "named-quiz/" + id,
+  );
+  if (error)
+    return (
+      <p className="alert" role="alert">
+        {error}
+      </p>
+    );
+  return data ? (
+    <QuizPreview questions={data.questions} />
+  ) : (
+    <p role="status">Đang tải bài kiểm tra…</p>
+  );
+}
+
+function ReviewPreview({
+  id,
+  reviewerId,
+  onClose,
+  onReviewed,
+}: {
+  id: string;
+  reviewerId: string;
+  onClose: () => void;
+  onReviewed: (message: string) => void;
+}) {
+  const { data: course, error } = useMarketData<CoursePreview>("courses/" + id);
+  const { data: assessments, error: assessmentError } = useMarketData<{
+    quizzes: { id: string; title: string; question_count: number }[];
+  }>("course-quizzes/" + id);
+  const [openQuizzes, setOpenQuizzes] = useState<string[]>([]);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => heading.current?.focus(), []);
+  return (
+    <section className="section" aria-labelledby="admin-review-title">
+      <button className="text-btn" type="button" onClick={onClose}>
+        <ArrowLeft size={16} aria-hidden="true" /> Về hàng chờ duyệt
+      </button>
+      <h3 id="admin-review-title" ref={heading} tabIndex={-1}>
+        {course?.title ?? "Xem khóa học để duyệt"}
+      </h3>
+      {error && (
+        <p className="alert" role="alert">
+          {error}
+        </p>
+      )}
+      {!course && !error && <p role="status">Đang tải khóa học…</p>}
+      {course && (
+        <div className="review-preview">
+          <p>{course.description}</p>
+          <CourseReviewPanel
+            course={course}
+            user={{ id: reviewerId, role: "ADMIN" }}
+            onChanged={async (message) => onReviewed(message)}
+          />
+          <h4>Bài học và tài liệu</h4>
+          {course.lessons.map((lesson) => (
+            <details key={lesson.id}>
+              <summary>{lesson.title}</summary>
+              {lesson.video_url && <VideoLesson url={lesson.video_url} />}
+              <p className="review-lesson-content">{lesson.content}</p>
+              {lesson.materials.map((file) => (
+                <a
+                  className="text-btn"
+                  key={file.id}
+                  href={"/api/files/" + file.id}
+                >
+                  <Download size={16} aria-hidden="true" /> {file.name}
+                </a>
+              ))}
+            </details>
+          ))}
+          {assessmentError && (
+            <p className="alert" role="alert">
+              {assessmentError}
+            </p>
+          )}
+          {assessments && assessments.quizzes.length > 0 && (
+            <>
+              <h4>Bài kiểm tra</h4>
+              {assessments.quizzes.map((quiz) => (
+                <details
+                  key={quiz.id}
+                  onToggle={(event) => {
+                    const open = event.currentTarget.open;
+                    setOpenQuizzes((ids) =>
+                      open
+                        ? [...new Set([...ids, quiz.id])]
+                        : ids.filter((id) => id !== quiz.id),
+                    );
+                  }}
+                >
+                  <summary>
+                    {quiz.title} · {quiz.question_count} câu
+                  </summary>
+                  {openQuizzes.includes(quiz.id) && <ReviewQuiz id={quiz.id} />}
+                </details>
+              ))}
+            </>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
+export function ReviewQueue({ reviewerId }: { reviewerId: string }) {
   const [page, setPage] = useState(1);
+  const [previewId, setPreviewId] = useState<string>();
+  const [notice, setNotice] = useState("");
+  const queueHeading = useRef<HTMLHeadingElement>(null);
+  const restoreFocus = useRef(false);
+  useEffect(() => {
+    if (!previewId && restoreFocus.current) {
+      queueHeading.current?.focus();
+      restoreFocus.current = false;
+    }
+  }, [previewId]);
   const { data, error, reload } = useMarketData<Page<ReviewRow>>(
     "course-reviews?page=" + page,
   );
+  if (previewId) {
+    const close = () => {
+      restoreFocus.current = true;
+      setPreviewId(undefined);
+    };
+    return (
+      <ReviewPreview
+        id={previewId}
+        reviewerId={reviewerId}
+        onClose={close}
+        onReviewed={(message) => {
+          setNotice(message);
+          reload();
+          close();
+        }}
+      />
+    );
+  }
   return (
     <section className="panel section">
       <div className="panel-heading">
         <div>
-          <h2>
-            <ShieldCheck size={19} /> Khóa học chờ duyệt
+          <h2 ref={queueHeading} tabIndex={-1}>
+            <ShieldCheck size={19} aria-hidden="true" /> Khóa học chờ duyệt
           </h2>
           <p className="form-help">
             Mở khóa học để xem bài học, học liệu và quiz trước khi duyệt.
@@ -600,6 +749,11 @@ export function ReviewQueue() {
           <RefreshCw size={15} /> Làm mới
         </button>
       </div>
+      {notice && (
+        <p className="advanced-pad" role="status">
+          {notice}
+        </p>
+      )}
       {error && (
         <div className="advanced-pad">
           <p className="alert" role="alert">
@@ -632,9 +786,16 @@ export function ReviewQueue() {
                     {row.hidden ? " · Đang ẩn" : ""}
                   </p>
                 </div>
-                <a className="btn secondary" href={"#course/" + row.id}>
-                  Xem để duyệt <ArrowUpRight size={15} />
-                </a>
+                <button
+                  className="btn secondary"
+                  type="button"
+                  onClick={() => {
+                    setNotice("");
+                    setPreviewId(row.id);
+                  }}
+                >
+                  Xem để duyệt <ArrowUpRight size={15} aria-hidden="true" />
+                </button>
               </li>
             ))}
           </ul>
