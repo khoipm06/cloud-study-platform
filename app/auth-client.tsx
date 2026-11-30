@@ -83,7 +83,7 @@ function useTask() {
     },
   };
 }
-type AuthMode = "login" | "register" | "recover" | "email";
+type AuthMode = "login" | "register" | "recover" | "reset" | "email";
 
 type SignInConfig = {
   passkeys: boolean;
@@ -94,7 +94,8 @@ type SignInConfig = {
 const authLabels = {
   login: { title: "Đăng nhập", submit: "Đăng nhập" },
   register: { title: "Tạo tài khoản", submit: "Tạo tài khoản" },
-  recover: { title: "Dùng mã khôi phục", submit: "Đặt lại mật khẩu" },
+  recover: { title: "Dùng mã khôi phục", submit: "Xác minh mã" },
+  reset: { title: "Đặt lại mật khẩu", submit: "Lưu mật khẩu mới" },
   email: { title: "Đăng nhập qua email", submit: "Gửi liên kết đăng nhập" },
 };
 
@@ -108,18 +109,17 @@ export function AuthPage({
   const [config, setConfig] = useState<SignInConfig | null>(null);
   const [passkeySupported, setPasskeySupported] = useState(false);
   const [mode, setMode] = useState<AuthMode>("login");
+  const [recoveryGrant, setRecoveryGrant] = useState("");
   const [email, setEmail] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [passwordMismatch, setPasswordMismatch] = useState(false);
   const [codes, setCodes] = useState<string[]>([]);
-  const [saved, setSaved] = useState(false);
   const [message, setMessage] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
   const focusHeading = useRef(false);
   const { busy, error, setError, run } = useTask();
 
   useEffect(() => {
-    if (admin) return;
     setPasskeySupported(supportsPasskeys());
     api("auth-config").then(setConfig).catch(() => {});
   }, [admin]);
@@ -132,6 +132,7 @@ export function AuthPage({
 
   const changeMode = (next: AuthMode, notice = "") => {
     focusHeading.current = mode !== next;
+    if (next !== "reset") setRecoveryGrant("");
     setPasswordMismatch(false);
     setShowPassword(false);
     setError("");
@@ -152,8 +153,8 @@ export function AuthPage({
     });
 
   const passkeyAvailable = config?.passkeys && passkeySupported;
-  const hasOtherMethods = passkeyAvailable || config?.emailSignIn;
-  const setsPassword = mode === "register" || mode === "recover";
+  const hasOtherMethods = config?.passkeys || config?.emailSignIn;
+  const setsPassword = mode === "register" || mode === "reset";
   const labels = authLabels[mode];
 
   return (
@@ -161,7 +162,7 @@ export function AuthPage({
       <section className="panel auth-page" aria-labelledby="auth-heading">
         <header className="auth-page-heading">
           <h1 id="auth-heading" ref={heading} tabIndex={-1}>
-            {admin ? "Đăng nhập quản trị" : labels.title}
+            {admin && mode === "login" ? "Đăng nhập quản trị" : labels.title}
           </h1>
           {mode === "register" && (
             <p>
@@ -170,8 +171,9 @@ export function AuthPage({
             </p>
           )}
           {mode === "recover" && (
-            <p>Dùng một trong các mã bạn đã lưu khi tạo tài khoản.</p>
+            <p>Nhập email và một mã khôi phục bạn đã lưu.</p>
           )}
+          {mode === "reset" && <p>Mã đã được xác minh. Hãy đặt mật khẩu mới trong 5 phút.</p>}
           {mode === "email" && (
             <p>Mở liên kết gửi đến địa chỉ email đã xác minh của bạn.</p>
           )}
@@ -210,9 +212,17 @@ export function AuthPage({
               } else if (mode === "register") {
                 const result = await api("auth-register", fields);
                 setCodes(result.recovery_codes);
-                setSaved(false);
               } else if (mode === "recover") {
-                const result = await api("auth-recover", fields);
+                const { grant } = await api("auth-recover-verify", fields);
+                setEmail(String(fields.email));
+                setRecoveryGrant(grant);
+                changeMode("reset");
+              } else if (mode === "reset") {
+                const result = await api("auth-recover", {
+                  email,
+                  grant: recoveryGrant,
+                  password: fields.password,
+                });
                 changeMode("login", result.message);
               } else {
                 const result = await api("auth-email-login-request", {
@@ -236,27 +246,30 @@ export function AuthPage({
               />
             </label>
           )}
-          <label>
-            Email
-            <input
-              name="email"
-              type="email"
-              autoComplete={mode === "email" ? "email" : "username"}
-              spellCheck={false}
-              autoCapitalize="none"
-              enterKeyHint={mode === "email" ? "send" : "next"}
-              defaultValue={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              maxLength={254}
-            />
-          </label>
+          {mode !== "reset" && (
+            <label>
+              Email
+              <input
+                name="email"
+                type="email"
+                autoComplete={mode === "email" ? "email" : "username"}
+                spellCheck={false}
+                autoCapitalize="none"
+                enterKeyHint={mode === "email" ? "send" : "next"}
+                defaultValue={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                maxLength={254}
+              />
+            </label>
+          )}
           {mode === "recover" && (
             <label>
               Mã khôi phục
               <input
                 name="recovery_code"
-                autoComplete="off"
+                autoComplete="one-time-code"
+                maxLength={35}
                 autoCapitalize="none"
                 autoCorrect="off"
                 spellCheck={false}
@@ -265,11 +278,11 @@ export function AuthPage({
               />
             </label>
           )}
-          {mode !== "email" && (
+          {(mode === "login" || setsPassword) && (
             <>
               <div className="auth-password">
                 <label htmlFor="auth-password">
-                  {mode === "recover" ? "Mật khẩu mới" : "Mật khẩu"}
+                  {mode === "reset" ? "Mật khẩu mới" : "Mật khẩu"}
                 </label>
                 {setsPassword && (
                   <p id="auth-password-hint">Dùng từ 15 đến 128 ký tự.</p>
@@ -343,7 +356,7 @@ export function AuthPage({
           </button>
         </form>
 
-        {!admin && mode === "login" && hasOtherMethods && (
+        {mode === "login" && hasOtherMethods && (
           <section
             className="auth-methods"
             aria-labelledby="auth-methods-heading"
@@ -358,6 +371,9 @@ export function AuthPage({
               >
                 <KeyRound size={18} /> Dùng passkey
               </button>
+            )}
+            {config?.passkeys && !passkeySupported && (
+              <p>Passkey cần trình duyệt hỗ trợ WebAuthn và kết nối HTTPS.</p>
             )}
             {config?.emailSignIn && (
               <button
@@ -398,7 +414,13 @@ export function AuthPage({
             </p>
           </>
         )}
-        {!admin && mode !== "login" && (
+        {admin && mode === "login" && (
+          <button type="button" className="text-btn auth-mode-switch" disabled={busy}
+            onClick={() => changeMode("recover")}>
+            Dùng mã khôi phục
+          </button>
+        )}
+        {mode !== "login" && (
           <button
             type="button"
             className="text-btn auth-mode-switch"
@@ -409,64 +431,75 @@ export function AuthPage({
           </button>
         )}
       </section>
-      {codes.length > 0 && (
-        <Dialog
-          title="Lưu mã khôi phục của bạn"
-          onClose={() => {
-            if (saved) finishRegistration();
-          }}
-        >
-          <p className="muted">
-            Bạn chỉ xem được các mã này một lần. Hãy lưu chúng ở nơi riêng tư.
-            Mỗi mã dùng để đặt lại mật khẩu một lần.
-          </p>
-          <div className="recovery-codes">
-            {codes.map((c) => (
-              <code key={c}>{c}</code>
-            ))}
-          </div>
-          <button
-            className="btn secondary"
-            onClick={() => {
-              const blob = new Blob(
-                  [
-                    "Cloud study platform — mã khôi phục (mỗi mã dùng một lần)\n\n" +
-                      codes.join("\n"),
-                  ],
-                  { type: "text/plain;charset=utf-8" },
-                ),
-                url = URL.createObjectURL(blob),
-                a = document.createElement("a");
-              a.href = url;
-              a.download = "cloud-study-recovery-codes.txt";
-              a.click();
-              URL.revokeObjectURL(url);
-            }}
-          >
-            <Download size={15} /> Tải mã khôi phục
-          </button>
-          <label className="check-setting">
-            <input
-              type="checkbox"
-              checked={saved}
-              onChange={(e) => setSaved(e.target.checked)}
-            />{" "}
-            Tôi đã lưu các mã ở nơi riêng tư
-          </label>
-          <div className="modal-actions">
-            <button
-              className="btn primary"
-              disabled={!saved}
-              onClick={finishRegistration}
-            >
-              Đã lưu mã
-            </button>
-          </div>
-        </Dialog>
-      )}
+      {codes.length > 0 && <RecoveryCodes codes={codes} onDone={finishRegistration} modal />}
     </>
   );
 }
+function RecoveryCodes({
+  codes, onDone, modal = false,
+}: {
+  codes: string[];
+  onDone: () => void;
+  modal?: boolean;
+}) {
+  const [saved, setSaved] = useState(false);
+  const content = (
+    <>
+      <p className="muted">
+        Bạn chỉ xem được các mã này một lần. Hãy lưu chúng ở nơi riêng tư.
+        Mỗi mã dùng để đặt lại mật khẩu một lần.
+      </p>
+      <div className="recovery-codes">
+        {codes.map((c) => (
+          <code key={c}>{c}</code>
+        ))}
+      </div>
+      <button
+        className="btn secondary"
+        onClick={() => {
+          const blob = new Blob(
+              [
+                "Cloud study platform — mã khôi phục (mỗi mã dùng một lần)\n\n" +
+                  codes.join("\n"),
+              ],
+              { type: "text/plain;charset=utf-8" },
+            ),
+            url = URL.createObjectURL(blob),
+            a = document.createElement("a");
+          a.href = url;
+          a.download = "cloud-study-recovery-codes.txt";
+          a.click();
+          URL.revokeObjectURL(url);
+        }}
+      >
+        <Download size={15} /> Tải mã khôi phục
+      </button>
+      <label className="check-setting">
+        <input
+          type="checkbox"
+          checked={saved}
+          onChange={(e) => setSaved(e.target.checked)}
+        />{" "}
+        Tôi đã lưu các mã ở nơi riêng tư
+      </label>
+      <div className="modal-actions">
+        <button
+          className="btn primary"
+          disabled={!saved}
+          onClick={onDone}
+        >
+          Đã lưu mã
+        </button>
+      </div>
+    </>
+  );
+  return modal ? (
+    <Dialog title="Lưu mã khôi phục của bạn" onClose={() => saved && onDone()}>
+      {content}
+    </Dialog>
+  ) : content;
+}
+
 export function PasswordSettings({
   user,
   onChanged,
@@ -479,31 +512,50 @@ export function PasswordSettings({
     [credentials, setCredentials] = useState<
       { id: string; created_at: string }[] | null
     >(null),
-    [passkeyAction, setPasskeyAction] = useState<string | null>(null);
-  const { busy, error, run } = useTask();
+    [passkeyAction, setPasskeyAction] = useState<string | null>(null),
+    [passkeyStatus, setPasskeyStatus] = useState("loading"),
+    [recoveryOpen, setRecoveryOpen] = useState(false),
+    [codes, setCodes] = useState<string[]>([]);
+  const { busy, error, run, setError } = useTask();
   const loadPasskeys = async () => setCredentials(await api("passkey-list"));
+  const loadPasskeySettings = async () => {
+    setPasskeyStatus("loading");
+    try {
+      const config = await api("auth-config");
+      if (!config.passkeys) setPasskeyStatus("disabled");
+      else {
+        await loadPasskeys();
+        setPasskeyStatus("ready");
+      }
+    } catch {
+      setPasskeyStatus("error");
+    }
+  };
   useEffect(() => {
     api("account-security")
-      .then((r) => setRemaining(r.recovery_remaining))
+      .then((r) => setRemaining(Number(r.recovery_remaining)))
       .catch(() => setRemaining(null));
-    if (supportsPasskeys())
-      api("auth-config")
-        .then((config) => config.passkeys && loadPasskeys())
-        .catch(() => {});
+    void loadPasskeySettings();
   }, [user.id]);
   return (
     <section className="security-settings">
       <h3>
         <KeyRound size={16} /> Bảo mật tài khoản
       </h3>
-      {credentials && (
-        <div className="email-actions">
-          <h4>Passkey</h4>
-          <p className="form-help">
-            Dùng khóa bảo mật, mã PIN hoặc sinh trắc học của thiết bị để đăng
-            nhập.
+      <div className="email-actions">
+        <h4>Passkey</h4>
+        <p>Dùng khóa bảo mật, mã PIN hoặc sinh trắc học để đăng nhập.</p>
+        {passkeyStatus === "loading" && <p role="status">Đang tải passkey…</p>}
+        {passkeyStatus === "disabled" && <p>Passkey chưa được bật tại địa chỉ này.</p>}
+        {passkeyStatus === "error" && (
+          <p role="status">
+            Không tải được passkey.{" "}
+            <button type="button" className="text-btn" onClick={loadPasskeySettings}>Thử lại</button>
           </p>
-          {credentials.map((credential) => (
+        )}
+        {passkeyStatus === "ready" && !supportsPasskeys() &&
+          <p>Hãy mở trang trong trình duyệt hỗ trợ passkey để thêm khóa.</p>}
+        {credentials?.map((credential) => (
             <div key={credential.id}>
               <span>
                 Đã thêm ngày{" "}
@@ -519,14 +571,16 @@ export function PasswordSettings({
               </button>
             </div>
           ))}
-          <button
-            type="button"
-            className="btn secondary"
-            disabled={busy || credentials.length >= 5}
-            onClick={() => setPasskeyAction("add")}
-          >
-            Thêm passkey
-          </button>
+          {credentials && supportsPasskeys() && (
+            <button
+              type="button"
+              className="btn secondary"
+              disabled={busy || credentials.length >= 5}
+              onClick={() => { setError(""); setPasskeyAction("add"); }}
+            >
+              Thêm passkey
+            </button>
+          )}
           {passkeyAction && (
             <form
               onSubmit={(event) => {
@@ -573,17 +627,48 @@ export function PasswordSettings({
               </button>
             </form>
           )}
-        </div>
-      )}
+      </div>
       {!open && error && (
         <p role="alert" className="alert">
           {error}
         </p>
       )}
-      <p className="form-help">
-        Còn {remaining ?? "…"} mã khôi phục chưa sử dụng. Đổi mật khẩu sẽ kết
-        thúc mọi phiên đăng nhập.
-      </p>
+      <div className="email-actions">
+        <h4>Mã khôi phục</h4>
+        {remaining !== null && <p>Còn {remaining} mã chưa sử dụng.</p>}
+        {codes.length > 0 ? (
+          <RecoveryCodes codes={codes} onDone={() => setCodes([])} />
+        ) : (
+          <button type="button" className="btn secondary" disabled={busy}
+            aria-expanded={recoveryOpen}
+            onClick={() => { setError(""); setRecoveryOpen(!recoveryOpen); }}>
+            {recoveryOpen ? "Hủy tạo mã" : "Tạo bộ mã mới"}
+          </button>
+        )}
+        {recoveryOpen && (
+          <form onSubmit={(event) => {
+            event.preventDefault();
+            const current_password = new FormData(event.currentTarget).get("current_password");
+            void run(async () => {
+              const result = await api("account-recovery-codes", { current_password });
+              setCodes(result.recovery_codes);
+              setRemaining(result.recovery_codes.length);
+              setRecoveryOpen(false);
+            });
+          }}>
+            <p>Tạo bộ mã mới sẽ vô hiệu hóa toàn bộ mã cũ.</p>
+            <label>
+              Mật khẩu hiện tại
+              <input name="current_password" type="password" required
+                maxLength={128} autoComplete="current-password" />
+            </label>
+            <button type="submit" className="btn primary" disabled={busy}>
+              {busy ? "Đang tạo…" : "Xác nhận tạo mã"}
+            </button>
+          </form>
+        )}
+      </div>
+      <p>Đổi mật khẩu sẽ kết thúc mọi phiên đăng nhập.</p>
       <button className="text-btn" onClick={() => setOpen(!open)}>
         {open ? "Ẩn" : "Đổi mật khẩu"}
       </button>

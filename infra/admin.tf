@@ -186,7 +186,7 @@ resource "aws_ecs_task_definition" "admin" {
       [
         { name = "APP_ORIGIN", value = "https://${each.value.hostname}" },
         { name = "ADMIN_SURFACE", value = "private" },
-        { name = "PASSKEYS_ENABLED", value = "false" },
+        { name = "PASSKEYS_ENABLED", value = tostring(var.passkeys_enabled) },
       ]
     ),
     logConfiguration = { logDriver = "awslogs", options = {

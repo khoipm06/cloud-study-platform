@@ -1,4 +1,4 @@
-import { scrypt, timingSafeEqual } from "node:crypto";
+import { createHmac, scrypt, timingSafeEqual } from "node:crypto";
 import { Buffer } from "node:buffer";
 import { boundedText } from "./request-body";
 import {
@@ -12,6 +12,22 @@ function randomHex(bytes = 32) {
   return Array.from(crypto.getRandomValues(new Uint8Array(bytes)))
     .map((x) => x.toString(16).padStart(2, "0"))
     .join("");
+}
+function recoveryCodes() {
+  return Array.from({ length: 5 }, () =>
+    randomHex(16).match(/.{1,8}/g)!.join("-"),
+  );
+}
+function recoverySignature(s: any, account: any, payload: string) {
+  return createHmac("sha256", account.password_hash)
+    .update(JSON.stringify([
+      "password-recovery",
+      s.env.ADMIN_SURFACE ?? "",
+      account.user_id,
+      account.version,
+      payload,
+    ]))
+    .digest("hex");
 }
 async function digest(value: string) {
   return Array.from(
@@ -140,7 +156,7 @@ export function authClientIp(env: any, req: Request) {
 }
 export async function throttle(
   s: any,
-  req: Request,
+  _req: Request,
   kind: string,
   who: string,
   limit: number,
@@ -219,6 +235,7 @@ export async function authPublic(s: any, req: Request, path: string[]) {
       "auth-login",
       "auth-logout",
       "auth-recover",
+      "auth-recover-verify",
       "auth-email-request",
       "auth-email-reset",
       "auth-email-verify",
@@ -229,7 +246,7 @@ export async function authPublic(s: any, req: Request, path: string[]) {
     return null;
   if (
     s.env.ADMIN_SURFACE === "private" &&
-    !["auth-login", "auth-logout"].includes(path[0])
+    !["auth-login", "auth-logout", "auth-recover-verify", "auth-recover"].includes(path[0])
   )
     s.fail(404, "Đường dẫn không tồn tại.");
   const raw = await boundedText(req, 10000);
@@ -408,11 +425,7 @@ export async function authPublic(s: any, req: Request, path: string[]) {
       );
     const id = "account:" + s.uid(),
       hash = await hashPassword(pass),
-      codes = Array.from({ length: 5 }, () =>
-        randomHex(16)
-          .match(/.{1,8}/g)!
-          .join("-"),
-      );
+      codes = recoveryCodes();
     const hashes = await Promise.all(
       codes.map((c) => digest(c.replace(/-/g, ""))),
     );
@@ -487,36 +500,55 @@ export async function authPublic(s: any, req: Request, path: string[]) {
       s.fail(403, "Tài khoản không có quyền truy cập tại đây.");
     return response(s, { ok: true }, await createSession(s, a));
   }
+  const member = a && (await s.one(
+    "SELECT role,blocked FROM members WHERE id=?",
+    a.user_id,
+  ));
+  const invalid = "Mã hoặc phiên khôi phục không hợp lệ. Hãy kiểm tra mã và thử lại.";
   if (
-    a &&
-    s.env.ADMIN_SURFACE === "public" &&
-    (await s.one(
-      "SELECT 1 FROM members WHERE id=? AND role='ADMIN'",
-      a.user_id,
-    ))
+    a?.status !== "ACTIVE" || !member || member.blocked ||
+    (s.env.ADMIN_SURFACE === "public" && member.role === "ADMIN") ||
+    (s.env.ADMIN_SURFACE === "private" && member.role !== "ADMIN")
   )
-    s.fail(422, "Thông tin khôi phục không hợp lệ.");
-  const pass = password(s, b.password),
-    code = String(b.recovery_code || "")
-      .replace(/-/g, "")
-      .toLowerCase();
-  if (!a || !/^[a-f0-9]{32}$/.test(code))
-    s.fail(422, "Thông tin khôi phục không hợp lệ.");
-  const codeHash = await digest(code);
-  if (
-    !(await s.one(
+    s.fail(422, invalid);
+
+  if (path[0] === "auth-recover-verify") {
+    const code = typeof b.recovery_code === "string"
+      ? b.recovery_code.trim().replace(/-/g, "").toLowerCase()
+      : "";
+    if (!/^[a-f0-9]{32}$/.test(code)) s.fail(422, invalid);
+    const codeHash = await digest(code);
+    if (!(await s.one(
       "SELECT 1 FROM auth_recovery_codes WHERE user_id=? AND code_hash=? AND used_at IS NULL",
-      a.user_id,
-      codeHash,
-    ))
-  )
-    s.fail(422, "Thông tin khôi phục không hợp lệ.");
+      a.user_id, codeHash,
+    )))
+      s.fail(422, invalid);
+    const payload = `${Date.now() + 5 * 60000}.${codeHash}`;
+    return response(s, {
+      grant: `${payload}.${recoverySignature(s, a, payload)}`,
+    });
+  }
+
+  const grant = typeof b.grant === "string"
+    ? /^(\d{13})\.([a-f0-9]{64})\.([a-f0-9]{64})$/.exec(b.grant)
+    : null;
+  if (!grant || Number(grant[1]) <= Date.now()) s.fail(422, invalid);
+  const [, expires, codeHash, signature] = grant!;
+  const expected = recoverySignature(s, a, `${expires}.${codeHash}`);
+  if (!timingSafeEqual(Buffer.from(signature, "hex"), Buffer.from(expected, "hex")))
+    s.fail(422, invalid);
+
+  const pass = password(s, b.password);
   const hash = await hashPassword(pass);
   const updated = await s
     .db()
     .batch([
       s.statement(
-        "UPDATE auth_accounts SET password_hash=?,version=version+1 WHERE user_id=? AND version=? AND EXISTS(SELECT 1 FROM auth_recovery_codes WHERE user_id=? AND code_hash=? AND used_at IS NULL)",
+        "UPDATE auth_accounts SET version=version WHERE user_id=? AND version=?",
+        a.user_id, a.version,
+      ),
+      s.statement(
+        "UPDATE auth_accounts SET password_hash=?,version=version+1 WHERE user_id=? AND version=? AND status='ACTIVE' AND EXISTS(SELECT 1 FROM members WHERE id=auth_accounts.user_id AND blocked=0) AND EXISTS(SELECT 1 FROM auth_recovery_codes WHERE user_id=? AND code_hash=? AND used_at IS NULL)",
         hash,
         a.user_id,
         a.version,
@@ -538,7 +570,7 @@ export async function authPublic(s: any, req: Request, path: string[]) {
         hash,
       ),
     ]);
-  if (!updated[0].meta.changes || !updated[1].meta.changes)
+  if (!updated[1].meta.changes || !updated[2].meta.changes)
     s.fail(409, "Mã khôi phục đã được dùng hoặc tài khoản vừa thay đổi.");
   return response(
     s,
@@ -579,7 +611,7 @@ export async function authRead(s: any, path: string[], u: any) {
     });
   return null;
 }
-export async function authWrite(s: any, path: string[], u: any, b: any) {
+export async function authWrite(s: any, path: string[], u: any, b: any, req: Request) {
   if (path[0] === "auth-approve") {
     if (u.role !== "ADMIN") s.fail(403, "Chỉ quản trị viên có quyền.");
     const a = await s.one(
@@ -610,6 +642,38 @@ export async function authWrite(s: any, path: string[], u: any, b: any) {
       reason,
     );
     return s.json({ ok: true });
+  }
+  if (path[0] === "account-recovery-codes") {
+    await throttle(s, req, "recovery-settings", u.id, 5, 10);
+    const a = await s.one(
+      "SELECT password_hash,version FROM auth_accounts WHERE user_id=? AND status='ACTIVE'",
+      u.id,
+    );
+    if (
+      !a || typeof b.current_password !== "string" ||
+      b.current_password.length > 128 ||
+      !(await verifyPassword(b.current_password, a.password_hash))
+    )
+      s.fail(422, "Mật khẩu hiện tại không đúng.");
+    const codes = recoveryCodes();
+    const hashes = await Promise.all(codes.map((code) => digest(code.replace(/-/g, ""))));
+    const current = "SELECT 1 FROM auth_accounts WHERE user_id=? AND version=? AND status='ACTIVE'";
+    const result = await s.db().batch([
+      s.statement(
+        "UPDATE auth_accounts SET version=version WHERE user_id=? AND version=? AND status='ACTIVE'",
+        u.id, a.version,
+      ),
+      s.statement(
+        `DELETE FROM auth_recovery_codes WHERE user_id=? AND EXISTS(${current})`,
+        u.id, u.id, a.version,
+      ),
+      ...hashes.map((hash) => s.statement(
+        `INSERT INTO auth_recovery_codes(user_id,code_hash) SELECT ?,? WHERE EXISTS(${current})`,
+        u.id, hash, u.id, a.version,
+      )),
+    ]);
+    if (!result[0].meta.changes) s.fail(409, "Tài khoản vừa thay đổi.");
+    return s.json({ recovery_codes: codes });
   }
   if (path[0] === "password-change") {
     const a = await s.one("SELECT * FROM auth_accounts WHERE user_id=?", u.id);

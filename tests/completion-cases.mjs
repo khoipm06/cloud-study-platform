@@ -721,20 +721,57 @@ export async function runCompletionChecks({
   );
   database.prepare("DELETE FROM auth_rate_limits").run();
   ok(
-    "recovery code resets password and invalidates sessions",
-    await request(null, "auth-recover", {
+    "invalid recovery code cannot start password reset",
+    await request(null, "auth-recover-verify", {
+      email: a.email,
+      recovery_code: "00000000-00000000-00000000-00000000",
+    }),
+    422,
+  );
+  const beforeRotation = ok(
+    "valid recovery code produces a reset grant",
+    await request(null, "auth-recover-verify", {
       email: a.email,
       recovery_code: signup.recovery_codes[0],
-      password: newPass,
     }),
+  );
+  ok(
+    "recovery-code rotation requires the current password",
+    await call(cookieA, "account-recovery-codes", { current_password: "wrong password" }),
+    422,
+  );
+  const rotated = ok(
+    "generate a new set of recovery codes",
+    await call(cookieA, "account-recovery-codes", { current_password: pass }),
+  );
+  assert.equal(rotated.recovery_codes.length, 5);
+  ok(
+    "previous recovery grants stop working after rotation",
+    await request(null, "auth-recover", {
+      email: a.email, grant: beforeRotation.grant, password: newPass,
+    }),
+    409,
+  );
+  const { grant } = ok(
+    "verify a replacement recovery code",
+    await request(null, "auth-recover-verify", {
+      email: a.email, recovery_code: rotated.recovery_codes[0],
+    }),
+  );
+  ok(
+    "verified grant resets password and invalidates sessions",
+    await request(null, "auth-recover", { email: a.email, grant, password: newPass }),
   );
   ok("old session rejected after recovery", await call(cookieA, "state"), 401);
   ok(
-    "recovery code cannot be reused",
-    await request(null, "auth-recover", {
-      email: a.email,
-      recovery_code: signup.recovery_codes[0],
-      password: pass,
+    "recovery grant cannot be reused",
+    await request(null, "auth-recover", { email: a.email, grant, password: pass }),
+    422,
+  );
+  ok(
+    "consumed recovery code cannot create a new grant",
+    await request(null, "auth-recover-verify", {
+      email: a.email, recovery_code: rotated.recovery_codes[0],
     }),
     422,
   );

@@ -209,11 +209,15 @@ export const passkeys = {
     const challenge = await takeChallenge(s, body.id, "login", "");
     const id = s.str(body.credential?.id, 1, 2048);
     const stored = await s.one(
-      "SELECT p.*,a.version FROM passkeys p JOIN auth_accounts a ON a.user_id=p.user_id JOIN members m ON m.id=p.user_id WHERE p.id=? AND p.rp_id=? AND a.status='ACTIVE' AND m.blocked=0",
+      "SELECT p.*,a.version,m.role FROM passkeys p JOIN auth_accounts a ON a.user_id=p.user_id JOIN members m ON m.id=p.user_id WHERE p.id=? AND p.rp_id=? AND a.status='ACTIVE' AND m.blocked=0",
       id,
       rp.hostname,
     );
-    if (!stored)
+    if (
+      !stored ||
+      (s.env.ADMIN_SURFACE === "public" && stored.role === "ADMIN") ||
+      (s.env.ADMIN_SURFACE === "private" && stored.role !== "ADMIN")
+    )
       return s.fail(404, "Passkey này không còn liên kết với tài khoản.");
     if (
       body.credential?.response?.userHandle !==

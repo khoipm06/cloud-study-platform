@@ -460,7 +460,7 @@ async function handler(req: Request) {
       fail(404, "Đường dẫn không tồn tại.");
     if (
       env.ADMIN_SURFACE === "private" &&
-      (/^passkey-/.test(path[0]) || path[0] === "catalog")
+      path[0] === "catalog"
     )
       fail(404, "Đường dẫn không tồn tại.");
     if (!read) {
@@ -536,8 +536,10 @@ async function handler(req: Request) {
     const publicCommerce = await commercePublic(services(), req, path);
     if (publicCommerce) return publicCommerce;
     const u = await identity(req);
-    await seed(u);
-    await upgradeSampleQuiz(u);
+    if (env.APP_RUNTIME !== "aws") {
+      await seed(u);
+      await upgradeSampleQuiz(u);
+    }
     await initializeFeatures(services());
     if (read) {
       const reminders = await reminderRead(services(), req, path, u);
@@ -723,7 +725,7 @@ async function handler(req: Request) {
     }
     const tutorResult = await tutorWrite(services(), path, u, b);
     if (tutorResult) return tutorResult;
-    const authResult = await authWrite(services(), path, u, b);
+    const authResult = await authWrite(services(), path, u, b, req);
     if (authResult) return authResult;
     const reminderResult = await reminderWrite(services(), path, u, b);
     if (reminderResult) return reminderResult;
