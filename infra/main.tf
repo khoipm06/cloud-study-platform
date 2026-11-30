@@ -476,7 +476,7 @@ locals {
     ], var.require_private_admin ? [{ name = "ADMIN_SURFACE", value = "public" }] : [], var.ses_sender == "" ? [] : [
     { name = "EMAIL_PROVIDER", value = "ses" },
     { name = "EMAIL_FROM", value = var.ses_sender },
-  ])
+  ], local.http_integrations)
   ecs_secrets = [for key, secret in aws_secretsmanager_secret.runtime : { name = key, valueFrom = secret.arn }]
 }
 resource "aws_ecs_task_definition" "app" {

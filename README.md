@@ -6,7 +6,7 @@ Phiên bản hiện tại: 1.7.1.
 
 ## Bạn có thể làm gì
 
-- Tìm và ghi danh khóa học công khai.
+- Tìm và tham gia khóa học công khai.
 - Học bài đọc, xem video, ghi chú và theo dõi tiến độ.
 - Làm quiz, xem kết quả và ôn lại câu chưa vững.
 - Tạo mục tiêu học tập, đặt lịch và nhận nhắc nhở.
@@ -14,26 +14,20 @@ Phiên bản hiện tại: 1.7.1.
 - Hỏi nội dung trong tài liệu học qua trợ lý tra cứu.
 - Chạy bài Lab Python khi dịch vụ thực thi đã được cấu hình.
 - Tạo khóa học, nhận phản hồi duyệt và xem báo cáo của khóa mình.
-- Dùng ví VND mô phỏng để mua khóa học trong môi trường thử nghiệm.
+- Gửi yêu cầu nạp ví mô phỏng và dùng số dư đã duyệt để mua khóa học.
 
 ## Chạy dự án
 
-Yêu cầu Node.js 22.13 trở lên và pnpm.
+Xem [thiết lập PostgreSQL, S3 và chạy ứng dụng bằng Docker](docs/PROJECT.md#chạy-trên-máy-cá-nhân).
+
+Để kiểm tra mã nguồn, dùng Node.js 22.13 trở lên và pnpm.
 
 ```bash
 pnpm install --frozen-lockfile
-pnpm dev
-```
-
-Các lệnh kiểm tra:
-
-```bash
 pnpm test
 pnpm typecheck
-pnpm build
+pnpm build:aws
 ```
-
-Hướng dẫn thiết lập database, biến môi trường và migration nằm trong [tài liệu dự án](docs/PROJECT.md).
 
 ## Tài liệu
 

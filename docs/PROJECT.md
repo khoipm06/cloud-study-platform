@@ -2,11 +2,11 @@
 
 Cloud study platform là ứng dụng học trực tuyến bằng tiếng Việt. Mã nguồn dùng Next.js, React, TypeScript và Vinext.
 
-Phiên bản 1.7.1 có thể chạy với D1 và R2 trên Cloudflare khi phát triển portable, hoặc PostgreSQL và S3 trên AWS khi triển khai production.
+Ứng dụng dùng PostgreSQL và S3 khi chạy trên AWS. Công cụ nhập dữ liệu hỗ trợ chuyển cơ sở dữ liệu SQLite sang PostgreSQL.
 
 ## Vai trò chính
 
-- **Người học**: ghi danh, học bài, làm quiz, ghi chú, đặt lịch và trò chuyện trong khóa học.
+- **Người học**: tham gia khóa học, học bài, làm quiz, ghi chú, đặt lịch và trò chuyện trong khóa học.
 - **Người tạo khóa học**: soạn bài và quiz, đặt giá, gửi duyệt, xem phản hồi và theo dõi khóa của mình.
 - **Mentor**: mở hồ sơ, đặt khung giờ, nhận yêu cầu và đánh giá buổi tư vấn.
 - **Quản trị**: duyệt tài khoản và khóa học, cấp quyền, quản lý danh mục, ví và nhật ký vận hành.
@@ -16,7 +16,7 @@ Phiên bản 1.7.1 có thể chạy với D1 và R2 trên Cloudflare khi phát t
 
 ### Học tập
 
-Thư viện công khai hỗ trợ tìm kiếm, lọc, phân trang và xem khóa học. Người học ghi danh khóa miễn phí hoặc mua khóa bằng ví VND mô phỏng.
+Thư viện công khai hỗ trợ tìm kiếm, lọc, phân trang và xem khóa học. Người học có thể tham gia khóa miễn phí hoặc mua khóa bằng ví VND mô phỏng.
 
 Nội dung gồm bài đọc, video HTTPS, PDF và hình ảnh. Tiến độ tính theo bài bắt buộc. Ghi chú được lưu riêng cho từng tài khoản.
 
@@ -79,35 +79,14 @@ Web Push chỉ hoạt động khi người học đăng ký từng thiết bị.
 
 ## Chạy trên máy cá nhân
 
-Yêu cầu Node.js 22.13 trở lên. Phiên bản pnpm được ghi trong `package.json`.
+Chuẩn bị PostgreSQL 16 có pgvector và TLS, một bucket S3 riêng và thông tin truy cập trong môi trường chạy container. Chép `.env.production.example` thành `.env.production` và điền cấu hình. Đặt `APP_ORIGIN=http://localhost:3000` để mở ứng dụng trên máy hiện tại. Nếu PostgreSQL dùng CA khác, gắn tệp CA vào container và đặt `DATABASE_CA_FILE` tương ứng.
 
 ```bash
-pnpm install --frozen-lockfile
+docker compose -f docker-compose.prod.yml build app
+docker compose -f docker-compose.prod.yml run --rm --no-deps app node scripts/migrate-postgres.mjs
+docker compose -f docker-compose.prod.yml run --rm --no-deps \
+  -e OWNER_EMAIL -e OWNER_NAME -e OWNER_PASSWORD app node scripts/provision-owner.mjs
+docker compose -f docker-compose.prod.yml up -d app
 ```
 
-Tạo `.dev.vars` nếu cần email quản trị khởi tạo cho database portable:
-
-```text
-```
-
-Giá trị này chỉ dùng trong môi trường phát triển portable. Không commit `.dev.vars` hoặc secret.
-
-Sau khi build, áp dụng các migration D1 theo thứ tự tên tệp:
-
-```bash
-pnpm build
-node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 execute DB --local --config dist/server/wrangler.json --persist-to .wrangler/state --file drizzle/0000_cultured_thunderbird.sql
-```
-
-Tiếp tục thay `--file` cho từng migration kế tiếp. Mỗi migration chỉ chạy một lần.
-
-Chạy ứng dụng và kiểm tra dự án:
-
-```bash
-pnpm dev
-pnpm test
-pnpm typecheck
-pnpm build
-```
-
-Với triển khai AWS, xem [AWS-DEPLOYMENT.md](AWS-DEPLOYMENT.md).
+Cấp ba biến `OWNER_*` từ môi trường shell khi khởi tạo chủ nền tảng. Mở [localhost:3000](http://localhost:3000) để đăng nhập. Xem [triển khai AWS](AWS-DEPLOYMENT.md) để cấu hình tác vụ nền và các dịch vụ tích hợp.

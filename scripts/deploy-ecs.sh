@@ -34,7 +34,7 @@ deploy_service() {
 }
 
 app_task="$(register_service "$SERVICE")"
-migration="$(aws ecs run-task --cluster "$CLUSTER" --task-definition "$app_task" --launch-type FARGATE --network-configuration "awsvpcConfiguration={subnets=[$SUBNETS],securityGroups=[$SECURITY_GROUP],assignPublicIp=DISABLED}" --overrides '{"containerOverrides":[{"name":"app","command":["sh","-c","node scripts/migrate-postgres.mjs && node scripts/provision-operations.mjs && node scripts/publish-curriculum.mjs && node scripts/backfill-embeddings.mjs"]}]}' --query 'tasks[0].taskArn' --output text)"
+migration="$(aws ecs run-task --cluster "$CLUSTER" --task-definition "$app_task" --launch-type FARGATE --network-configuration "awsvpcConfiguration={subnets=[$SUBNETS],securityGroups=[$SECURITY_GROUP],assignPublicIp=DISABLED}" --overrides '{"containerOverrides":[{"name":"app","command":["sh","-c","node scripts/migrate-postgres.mjs && node scripts/provision-operations.mjs && node scripts/backfill-embeddings.mjs"]}]}' --query 'tasks[0].taskArn' --output text)"
 if [[ "$migration" == None || -z "$migration" ]]; then
   echo 'ECS did not start the migration task.' >&2
   exit 1
