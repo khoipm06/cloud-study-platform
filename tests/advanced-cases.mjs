@@ -84,6 +84,20 @@ export async function runAdvancedChecks({
     }),
     422,
   );
+  async function setMentorCapability(enabled) {
+    const member = row("members", mentor.userId);
+    ok(
+      enabled ? "restore mentor capability" : "revoke mentor capability",
+      await request(owner, "member-manage", {
+        id: member.id,
+        version: member.version,
+        role: "LEARNER",
+        blocked: false,
+        is_mentor: enabled,
+        reason: "Thay đổi quyền mentor",
+      }),
+    );
+  }
   const c = ok(
     "create advanced quiz course",
     await request(owner, "course-save", {
@@ -442,6 +456,19 @@ export async function runAdvancedChecks({
     }),
     403,
   );
+  await setMentorCapability(false);
+  ok(
+    "revoked mentor cannot reject a pending booking",
+    await request(mentor, "mentor-booking-action", {
+      id: booking.id,
+      version: 1,
+      action: "REJECT",
+      reason: "Không thể tham gia",
+    }),
+    403,
+  );
+  assert.equal(row("mentor_bookings", booking.id).status, "REQUESTED");
+  await setMentorCapability(true);
   ok(
     "non-HTTPS meeting rejected",
     await request(mentor, "mentor-booking-action", {
@@ -537,6 +564,18 @@ export async function runAdvancedChecks({
       new Date(Date.now() - 3600000).toISOString(),
       slot.id,
     );
+  await setMentorCapability(false);
+  ok(
+    "revoked mentor cannot complete a confirmed booking",
+    await request(mentor, "mentor-booking-action", {
+      id: final.id,
+      version: 2,
+      action: "COMPLETE",
+    }),
+    403,
+  );
+  assert.equal(row("mentor_bookings", final.id).status, "CONFIRMED");
+  await setMentorCapability(true);
   ok(
     "mentor completes past confirmed session",
     await request(mentor, "mentor-booking-action", {

@@ -898,11 +898,11 @@ export function MentorHub({ user }: { user: any }) {
                     </a>
                   )}
                 <div className="button-row">
-                  {b.mentor_id === user.id && b.status === "REQUESTED" && (
+                  {!!user.is_mentor && b.mentor_id === user.id && b.status === "REQUESTED" && (
                     <>
                       <button
                         className="btn primary"
-                        disabled={busy || !user.is_mentor}
+                        disabled={busy}
                         onClick={() => act(b, "CONFIRM")}
                       >
                         Xác nhận
@@ -924,7 +924,7 @@ export function MentorHub({ user }: { user: any }) {
                         Hủy lịch
                       </button>
                     )}
-                  {b.mentor_id === user.id &&
+                  {!!user.is_mentor && b.mentor_id === user.id &&
                     b.status === "CONFIRMED" &&
                     b.ends_at <= new Date().toISOString() && (
                       <button

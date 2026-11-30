@@ -602,13 +602,14 @@ export async function advancedWrite(s: any, path: string[], u: any, b: any) {
     if (!mentor && !student) fail(403, "Bạn không tham gia lịch hẹn này.");
     checkVersion(booking, b);
     const action = b.action;
+    const requiresMentor = ["CONFIRM", "REJECT", "COMPLETE"].includes(action);
+    if (requiresMentor && (!mentor || !u.is_mentor))
+      fail(403, "Bạn cần quyền mentor để thực hiện thao tác này.");
     let status: string,
       slotStatus: string,
       reason = "",
       meeting = booking.meeting_url;
     if (action === "CONFIRM") {
-      if (!mentor || !u.is_mentor)
-        fail(403, "Chỉ mentor đang có quyền được xác nhận.");
       if (
         booking.status !== "REQUESTED" ||
         booking.expires_at <= now() ||
@@ -619,7 +620,6 @@ export async function advancedWrite(s: any, path: string[], u: any, b: any) {
       status = "CONFIRMED";
       slotStatus = "CONFIRMED";
     } else if (action === "REJECT") {
-      if (!mentor) fail(403, "Chỉ mentor được từ chối.");
       if (booking.status !== "REQUESTED")
         fail(409, "Yêu cầu không còn chờ xác nhận.");
       reason = str(b.reason, 5, 1000);
@@ -635,23 +635,26 @@ export async function advancedWrite(s: any, path: string[], u: any, b: any) {
       status = "CANCELLED";
       slotStatus = "OPEN";
     } else if (action === "COMPLETE") {
-      if (!mentor) fail(403, "Chỉ mentor được hoàn tất buổi học.");
       if (booking.status !== "CONFIRMED" || booking.ends_at > now())
         fail(409, "Chỉ hoàn tất sau khi buổi đã xác nhận kết thúc.");
       status = "COMPLETED";
       slotStatus = "COMPLETED";
     } else return fail(422, "Thao tác không hợp lệ.");
+    // A revocation committed while the request was being validated takes precedence.
+    const permission = "(?=0 OR EXISTS(SELECT 1 FROM members WHERE id=? AND is_mentor=1 AND blocked=0))";
     const r = await db().batch([
       statement(
-        "UPDATE mentor_slots SET status=?,version=version+1 WHERE id=? AND EXISTS(SELECT 1 FROM mentor_bookings WHERE id=? AND version=? AND status=?)",
+        `UPDATE mentor_slots SET status=?,version=version+1 WHERE id=? AND EXISTS(SELECT 1 FROM mentor_bookings WHERE id=? AND version=? AND status=?) AND ${permission}`,
         slotStatus,
         booking.slot_id,
         booking.id,
         b.version,
         booking.status,
+        requiresMentor ? 1 : 0,
+        u.id,
       ),
       statement(
-        "UPDATE mentor_bookings SET status=?,meeting_url=?,reason=?,version=version+1,updated_at=? WHERE id=? AND version=? AND status=?",
+        `UPDATE mentor_bookings SET status=?,meeting_url=?,reason=?,version=version+1,updated_at=? WHERE id=? AND version=? AND status=? AND ${permission}`,
         status,
         meeting,
         reason,
@@ -659,6 +662,8 @@ export async function advancedWrite(s: any, path: string[], u: any, b: any) {
         booking.id,
         b.version,
         booking.status,
+        requiresMentor ? 1 : 0,
+        u.id,
       ),
     ]);
     if (!r[1].meta.changes) fail(409, "Lịch hẹn vừa được cập nhật.");
