@@ -118,7 +118,13 @@ export async function socialRead(s: any, req: Request, path: string[], u: any) {
       ).n,
       messages: (
         await s.all(
-          "SELECT id,sender_id,CASE WHEN deleted=1 THEN NULL ELSE body END body,deleted,version,created_at,read_at FROM direct_messages WHERE conversation_id=? ORDER BY created_at DESC,id DESC LIMIT 20 OFFSET ?",
+          `SELECT m.id,m.sender_id,CASE WHEN m.deleted=1 THEN NULL ELSE m.body END body,
+                  m.deleted,m.version,m.created_at,m.read_at,
+                  CASE WHEN m.deleted=0 AND EXISTS(
+                    SELECT 1 FROM community_files f WHERE f.message_id=m.id AND f.status<>'DETACHED'
+                  ) THEN 1 ELSE 0 END has_attachments
+           FROM direct_messages m WHERE m.conversation_id=?
+           ORDER BY m.created_at DESC,m.id DESC LIMIT 20 OFFSET ?`,
           c.id,
           (page - 1) * 20,
         )

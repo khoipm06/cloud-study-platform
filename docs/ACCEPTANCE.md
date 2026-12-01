@@ -14,12 +14,12 @@ Dùng tài khoản học viên, giảng viên chủ khóa, mentor và quản tr�
 | Học viên                      | Tra cứu từ khóa không dấu trong khóa đã tham gia         | Trích đoạn có nguồn mở đúng bài; từ không có trong bài trả kết quả rỗng                                 |
 | Học viên                      | Tạo mục tiêu và phiên học theo múi giờ                   | Lịch lưu qua tải lại, chặn trùng; tùy chọn nhắc và đã đọc có hiệu lực                                   |
 | Thành viên nhóm               | Tạo/sửa/gỡ bài và bình luận, báo cáo                     | Chỉ sửa nội dung của mình, hạn chế tần suất, giữ dấu kiểm duyệt                                         |
-| Quản trị                      | Tìm tài khoản, cấp giảng viên/mentor và khóa/mở có lý do | Kiểm tra quyền ở máy chủ, từ chối phiên bản cũ, có audit; không tùy ý cấp ADMIN                         |
+| Quản trị                      | Duyệt người học, cấp quyền mentor và khóa/mở tài khoản có lý do | Kiểm tra quyền ở máy chủ, từ chối phiên bản cũ và ghi nhật ký                              |
 | Mentor                        | Tạo hồ sơ hiển thị, mở giờ, thử tạo trùng                | Hồ sơ có trong danh bạ, giờ trùng bị chặn                                                               |
 | Hai học viên                  | Cùng đặt một khung giờ                                   | Chỉ một yêu cầu giữ chỗ thành công                                                                      |
 | Mentor / học viên             | Xác nhận với HTTPS, hủy/đổi sang giờ khác                | Link chỉ người tham gia thấy; slot hủy được mở lại, giờ hết hạn không thể xác nhận                      |
 | Mentor / học viên             | Hoàn tất sau buổi và đánh giá                            | Chỉ học viên đánh giá một lần; điểm trung bình công khai, nhận xét riêng                                |
-| Người học                     | Tạo/tiếp tục đơn và chọn thành công/thất bại/hủy         | Chỉ thành công mở quyền học, kết quả được lưu qua tải lại; không gửi ra cổng ngoài, không thu tiền thật |
+| Người học                     | Mua khóa bằng ví VND mô phỏng, thử khi thiếu số dư      | Trừ ví, ghi giao dịch và mở quyền học cùng lúc; thiếu số dư giữ nguyên ví và quyền học                    |
 | Người học                     | Cấp và chia sẻ chứng nhận                                | Đủ tiến độ/quiz; mặc định riêng tư, chỉ công khai sau bật chia sẻ                                       |
 | Quản trị                      | Thu hồi chứng nhận                                       | Có lý do/audit, trang xác thực báo bị thu hồi                                                           |
 | Hai thành viên cùng khóa      | Nhắn tin, chặn, tắt nhận, gỡ và đã đọc                   | Chỉ người tham gia đọc; chặn/tắt nhận chặn gửi hai chiều; admin không tham gia không đọc được           |
@@ -31,7 +31,7 @@ Dùng tài khoản học viên, giảng viên chủ khóa, mentor và quản tr�
 | Quản trị                      | Tạo backup rồi tải manifest                              | Chỉ admin tải được tệp mã hóa; bản READY có đủ object                                                   |
 | Chủ nền tảng, môi trường thử  | Xem trước và khôi phục backup                            | Yêu cầu xác nhận chính xác, khôi phục dữ liệu/tệp, giữ audit, khóa request đồng thời                    |
 
-Kiểm thử tự động: `pnpm test`, `pnpm typecheck`, `pnpm build`. Migration phải kiểm tra trên database 1.0/1.2 đã có dữ liệu, không chỉ database rỗng. Kiểm thử backup/restore không tác động production.
+Kiểm thử tự động cho bản AWS: `pnpm typecheck`, `pnpm test`, `pnpm test:aws`, `pnpm build:aws` và `node tests/standalone-pdf.mjs`. Workflow AWS cấu hình PostgreSQL với pgvector và phát lại các truy vấn kiểm thử. Kiểm tra migration trên dữ liệu có sẵn và diễn tập khôi phục trên môi trường riêng.
 
 Kiểm tra mỗi tích hợp bằng cấu hình của môi trường nghiệm thu. Với AI, hỏi một câu có đáp án trong bài rồi đối chiếu trích dẫn. Với email, Web Push, quét tệp và chạy mã, dùng thiết bị hoặc dịch vụ thật tương ứng. Kiểm tra backup, lịch chạy worker và thông báo lỗi trên hạ tầng sẽ phát hành.
 

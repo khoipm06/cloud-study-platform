@@ -4,17 +4,13 @@ import { Mail, CheckCircle2 } from "lucide-react";
 import { featureApi as api } from "./features-client";
 import { Dialog } from "./dialog";
 
-export function EmailAccountActions() {
-  const [configured, setConfigured] = useState<boolean | null>(null),
-    [link, setLink] = useState<{ kind: string; token: string } | null>(null),
+export function EmailAccountActions({ configured }: { configured: boolean }) {
+  const [link, setLink] = useState<{ kind: string; token: string } | null>(null),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState(""),
     [error, setError] = useState("");
   const lock = useRef(false);
   useEffect(() => {
-    api("auth-config")
-      .then((r) => setConfigured(r.email_delivery))
-      .catch(() => setConfigured(false));
     const inspect = () => {
       const parts = window.location.hash.slice(1).split("/");
       if (
@@ -49,6 +45,8 @@ export function EmailAccountActions() {
       setBusy(false);
     }
   };
+  if (!link && !configured && !message) return null;
+
   const content = (
     <section className="email-actions">
       <h3>
@@ -173,13 +171,7 @@ export function EmailAccountActions() {
             </div>
           </form>
         </details>
-      ) : (
-        <p className="form-help">
-          {configured === null
-            ? "Đang kiểm tra khả năng gửi email…"
-            : "Gửi email chưa được bật. Bạn vẫn có thể khôi phục bằng mã dự phòng."}
-        </p>
-      )}
+      ) : null}
     </section>
   );
   return link ? (

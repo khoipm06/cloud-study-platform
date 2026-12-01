@@ -66,6 +66,8 @@ export function AttachmentBox({
     }, 15000);
     return () => clearInterval(t);
   }, [data?.files.some((f: any) => f.status === "PENDING"), postId, messageId]);
+  if (!canUpload && !data?.files.length && !error) return null;
+
   return (
     <section className="attachment-box">
       {error && (
@@ -346,12 +348,19 @@ export function MessagesPage({
                       </small>
                       {!m.deleted && (
                         <>
-                          <button
-                            className="text-btn"
-                            onClick={() => setFiles(files === m.id ? "" : m.id)}
-                          >
-                            <Paperclip size={12} /> Tệp
-                          </button>
+                          {(m.has_attachments || m.sender_id === user.id) && (
+                            <button
+                              type="button"
+                              className="text-btn"
+                              aria-expanded={files === m.id}
+                              aria-label={m.has_attachments ? "Tệp đính kèm" : "Đính kèm tệp"}
+                              title={m.has_attachments ? "Tệp đính kèm" : "Đính kèm tệp"}
+                              onClick={() => setFiles(files === m.id ? "" : m.id)}
+                            >
+                              <Paperclip size={12} aria-hidden="true" />
+                              {!!m.has_attachments && "Tệp"}
+                            </button>
+                          )}
                           {m.sender_id === user.id && (
                             <button
                               className="text-btn"
@@ -372,13 +381,13 @@ export function MessagesPage({
                         </>
                       )}
                     </div>
-                    {files === m.id && !m.deleted && (
+                    {files === m.id && !m.deleted && (m.has_attachments || m.sender_id === user.id) ? (
                       <AttachmentBox
                         user={user}
                         messageId={m.id}
                         canUpload={m.sender_id === user.id}
                       />
-                    )}
+                    ) : null}
                   </article>
                 ))}
                 {!thread.messages.length && (

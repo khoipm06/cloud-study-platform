@@ -793,7 +793,6 @@ export default function App() {
       ["messages", "Tin nhắn", MessageCircle],
       ["wallet", "Ví VND", Wallet],
       ["activity", "Nhật ký hoạt động", ClipboardList],
-      ["teach", "Khóa học do tôi tạo", PenLine],
     ],
   ] as const;
   const openLesson = (c: any) =>
@@ -801,6 +800,7 @@ export default function App() {
       `learn/${c.id}/${c.last_lesson_id || c.lessons.find((l: any) => !l.completed)?.id || c.lessons[0]?.id}`,
     );
   const closeNavigation = () => mobileNavigation.current?.close();
+  const activeNavigation = page === "teach" || page === "edit" ? "my" : page;
   const openProfile = () => {
     closeNavigation();
     setAccountSection("profile");
@@ -822,8 +822,8 @@ export default function App() {
                 key={key}
                 href={`#${key}`}
                 onClick={closeNavigation}
-                aria-current={page === key ? "page" : undefined}
-                className={`nav-item ${page === key || (key === "teach" && page === "edit") ? "selected" : ""}`}
+                aria-current={activeNavigation === key ? "page" : undefined}
+                className={`nav-item ${activeNavigation === key ? "selected" : ""}`}
               >
                 <Icon size={19} aria-hidden="true" />
                 <span>{label}</span>
@@ -1296,12 +1296,14 @@ export default function App() {
                         hoàn thành
                       </p>
                     </div>
-                    <button
-                      className="btn secondary"
-                      onClick={() => nav("explore")}
-                    >
-                      <Plus size={17} /> Khám phá khóa mới
-                    </button>
+                    {u && (
+                      <button
+                        className="btn secondary"
+                        onClick={() => nav("teach")}
+                      >
+                        <PenLine size={17} aria-hidden="true" /> Quản lý khóa học đã tạo
+                      </button>
+                    )}
                   </div>
                   {enrolled.length ? (
                     <div className="course-grid catalog-grid">

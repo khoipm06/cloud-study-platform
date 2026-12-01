@@ -171,7 +171,12 @@ export function AuthPage({
             </p>
           )}
           {mode === "recover" && (
-            <p>Nhập email và một mã khôi phục bạn đã lưu.</p>
+            <>
+              <p>Nhập email và một mã khôi phục đã lưu khi đăng ký hoặc trong mục Bảo mật.</p>
+              {!config?.email_delivery && !admin && (
+                <p>Nếu không còn mã đã lưu, hãy liên hệ quản trị viên để được hướng dẫn.</p>
+              )}
+            </>
           )}
           {mode === "reset" && <p>Mã đã được xác minh. Hãy đặt mật khẩu mới trong 5 phút.</p>}
           {mode === "email" && (
@@ -391,14 +396,14 @@ export function AuthPage({
         {!admin && mode === "login" && (
           <>
             <div className="auth-account-help">
-              <EmailAccountActions />
+              <EmailAccountActions configured={config?.email_delivery === true} />
               <button
                 type="button"
                 className="text-btn"
                 disabled={busy}
                 onClick={() => changeMode("recover")}
               >
-                Dùng mã khôi phục
+                {config?.email_delivery ? "Dùng mã khôi phục" : "Quên mật khẩu?"}
               </button>
             </div>
             <p className="auth-mode-switch">

@@ -177,6 +177,19 @@ export async function runAwsFeatureChecks(database: PostgresDatabase) {
   );
 
   const storage = new S3Storage("test-bucket", "ap-southeast-1");
+  storage.client.config.credentials = async () => ({
+    accessKeyId: "test-access-key",
+    secretAccessKey: "test-signing-key",
+  });
+  const put = new URL(
+    await storage.upload("test.png", 8, "image/png", "A".repeat(43) + "="),
+  );
+  const signedHeaders = put.searchParams.get("X-Amz-SignedHeaders")?.split(";");
+  assert.ok(signedHeaders?.includes("x-amz-checksum-sha256"));
+  assert.ok(signedHeaders?.includes("content-type"));
+  assert.ok(!put.searchParams.has("x-amz-checksum-sha256"));
+  console.log("PASS S3 PUT URL signs the content type and checksum headers");
+
   const backing = Buffer.from([99, 1, 2, 3, 99]);
   storage.client.send = (async () => ({
     Body: { transformToByteArray: async () => backing.subarray(1, 4) },

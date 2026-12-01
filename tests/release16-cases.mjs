@@ -436,7 +436,12 @@ export async function runRelease16Checks({
     }),
     201,
   );
-  assert.ok(thread.messages.at(-1).citations.length);
+  const followUp = thread.messages.at(-1);
+  assert.ok(followUp.citations.length);
+  const laterClock = new Date(Date.now() + 60_000).toISOString();
+  database
+    .prepare("UPDATE tutor_messages SET created_at=? WHERE id=?")
+    .run(laterClock, followUp.id);
   thread = ok(
     "unknown question does not invent material or claim AI output",
     await request(student, "tutor-message", {
@@ -449,6 +454,7 @@ export async function runRelease16Checks({
   );
   assert.equal(thread.messages.at(-1).citations.length, 0);
   assert.equal(thread.messages.at(-1).mode, "EXTRACTIVE_SEARCH");
+  assert.equal(thread.messages.at(-1).question, "zzunknownmaterialzz");
   assert.equal(
     ok(
       "conversation history survives a page reload",

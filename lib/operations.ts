@@ -616,10 +616,10 @@ export async function operationsRead(
     lab_configured: !!s.env.JUDGE0_URL,
     scanner_configured: !!s.env.AV_SCAN_URL,
     runs: await s.all(
-      "SELECT * FROM operation_runs ORDER BY created_at DESC LIMIT 20",
+      "SELECT * FROM operation_runs ORDER BY created_at DESC,id DESC LIMIT 20",
     ),
     backups: await s.all(
-      "SELECT id,status,schema_version,file_count,record_count,message,created_at,completed_at FROM backups ORDER BY created_at DESC LIMIT 20",
+      "SELECT id,status,schema_version,file_count,record_count,message,created_at,completed_at FROM backups ORDER BY created_at DESC,id DESC LIMIT 20",
     ),
     auth_runtime: await authRuntimeCheck(),
     health: {

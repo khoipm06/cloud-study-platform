@@ -486,6 +486,7 @@ export async function runCompletionChecks({
     await call(cookieB, "messages/" + chat.id),
   );
   assert.equal(messages.messages[0].body, "Nội dung riêng của hai học viên");
+  assert.equal(messages.messages[0].has_attachments, 0);
   ok(
     "recipient marks messages read",
     await call(cookieB, "message-read", { conversation_id: chat.id }),
@@ -685,6 +686,11 @@ export async function runCompletionChecks({
       await upload(cookieB, "private.pdf", null, ownMsg),
       201,
     );
+    const withAttachment = ok(
+      "messages expose attachment presence to participants",
+      await call(cookieA, "messages/" + chat.id),
+    );
+    assert.equal(withAttachment.messages.find((m) => m.id === ownMsg).has_attachments, 1);
     clean = true;
     ok(
       "scanner can release a matching clean file",

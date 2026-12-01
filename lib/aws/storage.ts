@@ -114,7 +114,11 @@ export class S3Storage {
         ContentType: mime,
         ChecksumSHA256: checksum,
       }),
-      { expiresIn: 300 },
+      {
+        expiresIn: 300,
+        signableHeaders: new Set(["content-type"]),
+        unhoistableHeaders: new Set(["x-amz-checksum-sha256"]),
+      },
     );
   }
   async prefix(key: string) {

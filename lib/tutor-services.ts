@@ -244,8 +244,17 @@ export async function tutorWrite(s: any, path: string[], u: any, b: any) {
       : generated
         ? "WORKERS_AI"
         : "EXTRACTIVE_SEARCH";
-  const id = s.uid(),
-    timestamp = s.now();
+  const id = s.uid();
+  const latest: { created_at: string } | null = await s.one(
+    "SELECT created_at FROM tutor_messages WHERE thread_id=? ORDER BY created_at DESC,id DESC LIMIT 1",
+    thread.id,
+  );
+  const now = s.now();
+  // The thread version serializes turns even when the wall clock does not advance.
+  const timestamp =
+    latest && latest.created_at >= now
+      ? new Date(Date.parse(latest.created_at) + 1).toISOString()
+      : now;
   const provenance = rag?.documentIds;
   const r = await s.db().batch([
     s.statement(
