@@ -70,6 +70,9 @@ export async function runLabChecks({ request, ok, database, owner }) {
       { stdin: "120 321\n", expected_output: "441\n", hidden: true },
     ],
   };
+  const hiddenValues = [b.cases[1].stdin, b.cases[1].expected_output].map(
+    (value) => JSON.stringify(value).slice(1, -1),
+  );
   ok("student cannot author lab", await request(learner, "lab-save", b), 403);
   ok(
     "all hidden tests rejected",
@@ -112,8 +115,8 @@ export async function runLabChecks({ request, ok, database, owner }) {
     "learner sees only public examples",
     await request(learner, "course-labs/" + c.id),
   );
-  assert.equal(publicLab.labs[0].cases.length, 1);
-  assert.ok(!JSON.stringify(publicLab).includes("441"));
+  assert.deepEqual(publicLab.labs[0].cases, [b.cases[0]]);
+  assert.ok(!hiddenValues.some((value) => JSON.stringify(publicLab).includes(value)));
   assert.equal(publicLab.configured, false);
   ok(
     "lab execution fails clearly without provider",
@@ -220,7 +223,7 @@ export async function runLabChecks({ request, ok, database, owner }) {
     assert.equal(r.results[0].output, "5\n");
     assert.equal(r.results[1].output, undefined);
     assert.ok(!JSON.stringify(r).includes("SECRET"));
-    assert.ok(!JSON.stringify(r).includes("441"));
+    assert.ok(!hiddenValues.some((value) => JSON.stringify(r).includes(value)));
     const stored = ok(
       "completed lab result can be reloaded",
       await request(learner, "lab-run/" + r.id),
